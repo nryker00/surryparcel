@@ -42,9 +42,8 @@ async function passwordSignIn(email: string, password: string) {
 }
 
 export const signInWithKey = createServerFn({ method: "POST" })
-  .inputValidator((d) => schema.parse(d))
+  .inputValidator((d) => schema.omit({ securityKey: true }).parse(d))
   .handler(async ({ data }) => {
-    checkKey(data.securityKey);
     return passwordSignIn(toEmail(data.username), data.password);
   });
 

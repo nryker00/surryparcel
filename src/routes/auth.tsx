@@ -44,8 +44,10 @@ function AuthPage() {
     e.preventDefault();
     setBusy(true);
     try {
-      const payload = { data: { username, password, securityKey } };
-      const tokens = mode === "in" ? await doSignIn(payload) : await doSignUp(payload);
+      const tokens =
+        mode === "in"
+          ? await doSignIn({ data: { username, password } })
+          : await doSignUp({ data: { username, password, securityKey } });
       const { error } = await supabase.auth.setSession(tokens);
       if (error) throw error;
     } catch (err) {
@@ -70,10 +72,12 @@ function AuthPage() {
             <Label htmlFor="password">Password</Label>
             <Input id="password" type="password" required minLength={6} autoComplete={mode === "in" ? "current-password" : "new-password"} value={password} onChange={(e) => setPassword(e.target.value)} />
           </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="key">Security key</Label>
-            <Input id="key" type="password" required autoComplete="off" value={securityKey} onChange={(e) => setSecurityKey(e.target.value)} />
-          </div>
+          {mode === "up" && (
+            <div className="space-y-1.5">
+              <Label htmlFor="key">Security key</Label>
+              <Input id="key" type="password" required autoComplete="off" value={securityKey} onChange={(e) => setSecurityKey(e.target.value)} />
+            </div>
+          )}
           <Button type="submit" className="w-full" disabled={busy}>
             {busy ? "Please wait…" : mode === "in" ? "Sign in" : "Sign up"}
           </Button>
