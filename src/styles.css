@@ -134,6 +134,12 @@
 .leaflet-dragging .leaflet-grab {
   cursor: grabbing;
 }
+/* On phones, drop the layer menu below the search bar so it isn't covered */
+@media (max-width: 639px) {
+  .leaflet-top.leaflet-right .leaflet-control-layers {
+    margin-top: 60px;
+  }
+}
 .leaflet-control-layers,
 .leaflet-bar a {
   background: var(--card) !important;
