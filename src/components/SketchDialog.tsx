@@ -73,6 +73,42 @@ const ring = (s: Section) => (isClosed(s) ? s.pts.slice(0, -1) : s.pts);
 const fmt = (n: number) => (Math.round(n * 10) / 10).toLocaleString();
 const isLiving = (code: string) => SUBAREA_CODES.find((c) => c.code === code)?.living ?? false;
 
+/** Merge consecutive collinear segments into one run — a straight wall drawn in
+ *  several taps (e.g. 1-ft steps) shows a single summed length label. */
+const mergedSegs = (pts: Pt[], closed: boolean): { a: Pt; b: Pt; len: number }[] => {
+  const n = pts.length;
+  if (n < 2) return [];
+  const dir = (i: number) => {
+    const a = pts[i]!, b = pts[(i + 1) % n]!;
+    const L = Math.hypot(b.x - a.x, b.y - a.y);
+    return L < 0.001 ? null : { ux: (b.x - a.x) / L, uy: (b.y - a.y) / L };
+  };
+  // For closed rings, start at a corner so a merged run can't straddle the seam.
+  let start = 0;
+  if (closed) {
+    const d0 = dir(0)!;
+    for (let i = 1; i < n; i++) {
+      const d = dir(i);
+      if (d && d0 && (Math.abs(d.ux - d0.ux) > 1e-4 || Math.abs(d.uy - d0.uy) > 1e-4)) { start = i; break; }
+    }
+  }
+  const ordered = [...pts.slice(start), ...pts.slice(0, start)];
+  const segs: { a: Pt; b: Pt; len: number; ux: number; uy: number }[] = [];
+  for (let i = 0; i < ordered.length; i++) {
+    const a = ordered[i]!;
+    const b = closed ? ordered[(i + 1) % ordered.length]! : ordered[i + 1];
+    if (!b) break;
+    const L = Math.hypot(b.x - a.x, b.y - a.y);
+    if (L < 0.001) continue;
+    const ux = (b.x - a.x) / L, uy = (b.y - a.y) / L;
+    const prev = segs[segs.length - 1]!;
+    if (prev && Math.abs(prev.ux - ux) < 1e-4 && Math.abs(prev.uy - uy) < 1e-4) {
+      prev.b = b; prev.len += L;
+    } else segs.push({ a, b, len: L, ux, uy });
+  }
+  return segs;
+};
+
 export function SketchDialog({
   open, onOpenChange, parcelId, onSave,
 }: { open: boolean; onOpenChange: (o: boolean) => void; parcelId: string; onSave: (file: File) => Promise<void> }) {
