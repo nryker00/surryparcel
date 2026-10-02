@@ -14,7 +14,75 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      parcel_notes: {
+        Row: {
+          body: string
+          created_at: string
+          id: string
+          lat: number | null
+          lng: number | null
+          parcel_address: string | null
+          parcel_id: string
+          parcel_owner: string | null
+          tags: string[]
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          body?: string
+          created_at?: string
+          id?: string
+          lat?: number | null
+          lng?: number | null
+          parcel_address?: string | null
+          parcel_id: string
+          parcel_owner?: string | null
+          tags?: string[]
+          updated_at?: string
+          user_id?: string
+        }
+        Update: {
+          body?: string
+          created_at?: string
+          id?: string
+          lat?: number | null
+          lng?: number | null
+          parcel_address?: string | null
+          parcel_id?: string
+          parcel_owner?: string | null
+          tags?: string[]
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      parcel_photos: {
+        Row: {
+          caption: string | null
+          created_at: string
+          id: string
+          parcel_id: string
+          storage_path: string
+          user_id: string
+        }
+        Insert: {
+          caption?: string | null
+          created_at?: string
+          id?: string
+          parcel_id: string
+          storage_path: string
+          user_id?: string
+        }
+        Update: {
+          caption?: string | null
+          created_at?: string
+          id?: string
+          parcel_id?: string
+          storage_path?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
