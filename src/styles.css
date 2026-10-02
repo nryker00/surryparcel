@@ -125,6 +125,12 @@
 .leaflet-container {
   font-family: var(--font-sans);
   background: var(--muted);
+  cursor: default;
+}
+/* Standard cursor for precise selection/measuring; grabbing only while panning */
+.leaflet-dragging .leaflet-container,
+.leaflet-container.leaflet-dragging {
+  cursor: grabbing;
 }
 .leaflet-control-layers,
 .leaflet-bar a {
