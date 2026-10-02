@@ -1,5 +1,5 @@
-import { useMemo, useState } from "react";
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Loader2, Plus, Trash2, Undo2 } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Loader2, Plus, Trash2, Undo2, ZoomIn, ZoomOut } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -71,6 +71,7 @@ const isClosed = (s: Section) => {
 };
 const ring = (s: Section) => (isClosed(s) ? s.pts.slice(0, -1) : s.pts);
 const fmt = (n: number) => (Math.round(n * 10) / 10).toLocaleString();
+const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 /** Points along a circular arc from a to b bulging `sag` ft to the left (negative = right).
  *  Returns intermediate points (flagged c) plus the end point. */
 const arcPts = (a: Pt, b: Pt, sag: number): Pt[] => {
@@ -155,6 +156,11 @@ export function SketchDialog({
   const [saving, setSaving] = useState(false);
   const [pend, setPend] = useState<Pt>({ x: 0, y: 0 }); // offset of the line being placed
   const [sagDeg, setSagDeg] = useState(0); // curve angle in degrees
+  const [view, setView] = useState<{ zoom: number; x: number; y: number } | null>(null); // preview zoom/pan
+  const svgRef = useRef<SVGSVGElement | null>(null);
+  const boxRef = useRef({ x: 0, y: 0, w: 1, h: 1 });
+  const dragRef = useRef<{ sx: number; sy: number; x: number; y: number; scale: number } | null>(null);
+  const panMovedRef = useRef(false);
   const cur = sections[active]!;
   const hasPend = Math.hypot(pend.x, pend.y) > 0.001;
   const lastPt = cur.pts[cur.pts.length - 1]!;
@@ -213,7 +219,7 @@ export function SketchDialog({
   };
   const reset = () => {
     setSections([{ code: "BAS", start: { x: 0, y: 0 }, pts: [{ x: 0, y: 0 }] }]);
-    setActive(0); setLen(""); setMoveMode(false); clearPend();
+    setActive(0); setLen(""); setMoveMode(false); setView(null); clearPend();
   };
 
   const totals = useMemo(() => {
@@ -285,9 +291,55 @@ export function SketchDialog({
 
   // SVG preview
   const vbPad = 6;
-  const vb = `${minX - vbPad} ${minY - vbPad} ${maxX - minX + vbPad * 2} ${maxY - minY + vbPad * 2}`;
+  const bX = minX - vbPad, bY = minY - vbPad;
+  const bW = maxX - minX + vbPad * 2, bH = maxY - minY + vbPad * 2;
+  boxRef.current = { x: bX, y: bY, w: bW, h: bH };
+  const zoom = view?.zoom ?? 1;
+  const vw = bW / zoom, vh = bH / zoom;
+  const vx = view ? view.x : bX, vy = view ? view.y : bY;
+  const vb = `${vx} ${vy} ${vw} ${vh}`;
   const fs = Math.max(maxX - minX, maxY - minY) / 28;
   const anyClosed = sections.some(isClosed);
+
+  const zoomBy = (f: number) => setView((v0) => {
+    const b = boxRef.current;
+    const z = v0?.zoom ?? 1;
+    const nz = clamp(z * f, 1, 12);
+    if (nz === z) return v0;
+    if (nz === 1) return null;
+    const cx = v0 ? v0.x + b.w / z / 2 : b.x + b.w / 2;
+    const cy = v0 ? v0.y + b.h / z / 2 : b.y + b.h / 2;
+    const nw = b.w / nz, nh = b.h / nz;
+    return { zoom: nz, x: clamp(cx - nw / 2, b.x, b.x + b.w - nw), y: clamp(cy - nh / 2, b.y, b.y + b.h - nh) };
+  });
+
+  // Wheel zoom — native non-passive listener, anchored at the cursor
+  useEffect(() => {
+    setView(null);
+    if (!open) return;
+    const el = svgRef.current;
+    if (!el) return;
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      const b = boxRef.current;
+      const rect = el.getBoundingClientRect();
+      const px = (e.clientX - rect.left) / rect.width;
+      const py = (e.clientY - rect.top) / rect.height;
+      const dy = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 100 : 1);
+      setView((v0) => {
+        const z = v0?.zoom ?? 1;
+        const nz = clamp(z * Math.exp(-dy * 0.0015), 1, 12);
+        if (nz === z) return v0;
+        if (nz === 1) return null;
+        const sx = v0 ? v0.x + px * (b.w / z) : b.x + px * b.w;
+        const sy = v0 ? v0.y + py * (b.h / z) : b.y + py * b.h;
+        const nw = b.w / nz, nh = b.h / nz;
+        return { zoom: nz, x: clamp(sx - px * nw, b.x, b.x + b.w - nw), y: clamp(sy - py * nh, b.y, b.y + b.h - nh) };
+      });
+    };
+    el.addEventListener("wheel", onWheel, { passive: false });
+    return () => el.removeEventListener("wheel", onWheel);
+  }, [open]);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -299,19 +351,38 @@ export function SketchDialog({
       }}>
         <DialogHeader><DialogTitle>Area sketch — <span className="font-mono">{parcelId}</span></DialogTitle></DialogHeader>
         <div className="grid gap-4 md:grid-cols-[1fr_260px]">
-          <div className="aspect-square w-full rounded-md border bg-card">
-            <svg viewBox={vb} className="h-full w-full">
+          <div className="relative aspect-square w-full rounded-md border bg-card">
+            <svg ref={svgRef} viewBox={vb} className="h-full w-full select-none"
+              style={{ touchAction: zoom > 1 ? "none" : undefined, cursor: zoom > 1 ? "grab" : undefined }}
+              onPointerDown={(e) => {
+                panMovedRef.current = false;
+                if (zoom <= 1) return;
+                const rect = svgRef.current!.getBoundingClientRect();
+                dragRef.current = { sx: e.clientX, sy: e.clientY, x: view!.x, y: view!.y, scale: bW / zoom / rect.width };
+                svgRef.current!.setPointerCapture(e.pointerId);
+              }}
+              onPointerMove={(e) => {
+                const d = dragRef.current;
+                if (!d) return;
+                if (Math.hypot(e.clientX - d.sx, e.clientY - d.sy) > 5) panMovedRef.current = true;
+                if (!panMovedRef.current) return;
+                const b = boxRef.current, nw = b.w / zoom, nh = b.h / zoom;
+                const dx = (e.clientX - d.sx) * d.scale, dy = (e.clientY - d.sy) * d.scale;
+                setView((v0) => (v0 ? { ...v0, x: clamp(d.x - dx, b.x, b.x + b.w - nw), y: clamp(d.y - dy, b.y, b.y + b.h - nh) } : v0));
+              }}
+              onPointerUp={() => { dragRef.current = null; }}
+            >
               <defs>
                 <pattern id="grid5" width="5" height="5" patternUnits="userSpaceOnUse">
                   <path d="M5 0H0V5" fill="none" stroke="var(--border)" strokeWidth={0.15} />
                 </pattern>
               </defs>
-              <rect x={minX - vbPad} y={minY - vbPad} width={maxX - minX + vbPad * 2} height={maxY - minY + vbPad * 2} fill="url(#grid5)" />
+              <rect x={bX} y={bY} width={bW} height={bH} fill="url(#grid5)" />
               {sections.map((s, i) => {
                 const r = ring(s); const closed = isClosed(s);
                 const d = r.map((p, j) => `${j ? "L" : "M"}${p.x} ${p.y}`).join(" ") + (closed ? "Z" : "");
                 return (
-                  <g key={i} onClick={() => setActive(i)} className="cursor-pointer">
+                  <g key={i} onClick={() => { if (panMovedRef.current) return; setActive(i); }} className="cursor-pointer">
                     <path d={d} fill={closed ? (isLiving(s.code) ? "var(--primary)" : "var(--accent)") : "none"} fillOpacity={0.15}
                       stroke={i === active ? "var(--primary)" : "var(--foreground)"} strokeWidth={i === active ? fs * 0.18 : fs * 0.1} />
                     {mergedSegs(r, closed).map((m, j) => {
@@ -331,6 +402,11 @@ export function SketchDialog({
                   fill="none" stroke="var(--accent)" strokeWidth={fs * 0.18} strokeDasharray={`${fs * 0.5} ${fs * 0.3}`} />
               )}
             </svg>
+            <div className="absolute right-2 top-2 flex flex-col gap-1">
+              <Button size="icon" variant="secondary" className="h-8 w-8" aria-label="Zoom in" onClick={() => zoomBy(1.5)}><ZoomIn className="h-4 w-4" /></Button>
+              <Button size="icon" variant="secondary" className="h-8 w-8" aria-label="Zoom out" onClick={() => zoomBy(1 / 1.5)} disabled={zoom <= 1}><ZoomOut className="h-4 w-4" /></Button>
+              {zoom > 1 && <Button size="sm" variant="secondary" className="h-8" onClick={() => setView(null)}>Reset</Button>}
+            </div>
           </div>
 
           <div className="space-y-3">
