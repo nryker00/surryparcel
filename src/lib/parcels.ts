@@ -134,8 +134,8 @@ export const money = (n?: number | null) =>
   n == null ? "—" : n.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
 
 // Surry County appraisal (property record) card
-export const recordCardUrl = (pin: string) =>
-  `https://gis.co.surry.nc.us/itspublic/AppraisalCard.aspx?id=${encodeURIComponent(pin)}`;
+// Served via our relay (source: gis.co.surry.nc.us/itspublic/AppraisalCard.aspx?id=)
+export const recordCardUrl = (pin: string) => `/api/public/record-card?id=${encodeURIComponent(pin)}`;
 
 // Structure address points (county Website_Map layer 1)
 const STRUCTURE_QUERY_URL = "https://gis.co.surry.nc.us/arcgis/rest/services/Website_Map/MapServer/1/query";
