@@ -1,0 +1,63 @@
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
+import { z } from "zod";
+import { toast } from "sonner";
+import { AppHeader } from "@/components/AppHeader";
+import { ParcelMap } from "@/components/ParcelMap";
+import { ParcelPanel } from "@/components/ParcelPanel";
+import { ParcelSearch } from "@/components/ParcelSearch";
+import { notesQuery } from "@/lib/notes";
+import { parcelById, type ParcelFeature } from "@/lib/parcels";
+
+export const Route = createFileRoute("/_authenticated/map")({
+  validateSearch: z.object({ parcel: z.string().optional() }),
+  head: () => ({
+    meta: [
+      { title: "Map — Surry Parcel Notes" },
+      { name: "description", content: "Interactive Surry County parcel map with tax data, notes and photos." },
+      { property: "og:title", content: "Map — Surry Parcel Notes" },
+      { property: "og:description", content: "Interactive Surry County parcel map with tax data, notes and photos." },
+    ],
+  }),
+  component: MapPage,
+});
+
+function MapPage() {
+  const { parcel: pin } = Route.useSearch();
+  const navigate = useNavigate({ from: "/map" });
+  const { data: notes = [] } = useQuery(notesQuery);
+  const [selected, setSelected] = useState<ParcelFeature | null>(null);
+
+  useEffect(() => {
+    if (!pin || selected?.properties.Parcel === pin) return;
+    parcelById(pin)
+      .then((f) => (f ? setSelected(f) : toast.error("Parcel not found")))
+      .catch(() => toast.error("Couldn't reach county GIS."));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pin]);
+
+  const select = (f: ParcelFeature | null) => {
+    setSelected(f);
+    navigate({ search: f ? { parcel: f.properties.Parcel } : {}, replace: true });
+  };
+
+  return (
+    <div className="flex h-[100dvh] flex-col">
+      <AppHeader />
+      <div className="relative flex min-h-0 flex-1">
+        <div className="relative min-w-0 flex-1">
+          <ParcelMap notes={notes} selected={selected} onSelect={select} />
+          <div className="absolute left-3 right-14 top-3 z-[600] sm:right-auto sm:w-96">
+            <ParcelSearch onPick={select} />
+          </div>
+        </div>
+        {selected && (
+          <aside className="absolute inset-x-0 bottom-0 z-[700] h-[62dvh] rounded-t-2xl border-t bg-card shadow-panel md:static md:h-auto md:w-[400px] md:rounded-none md:border-l md:border-t-0">
+            <ParcelPanel key={selected.properties.Parcel} parcel={selected} notes={notes} onClose={() => select(null)} />
+          </aside>
+        )}
+      </div>
+    </div>
+  );
+}
