@@ -137,7 +137,7 @@
 /* On phones, drop the layer menu below the search bar so it isn't covered */
 @media (max-width: 639px) {
   .leaflet-top.leaflet-right .leaflet-control-layers {
-    margin-top: 60px;
+    margin-top: 104px;
   }
 }
 .leaflet-control-layers,
