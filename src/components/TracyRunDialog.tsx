@@ -9,7 +9,18 @@ const TAN = "#c8ad7f";
 const SKIN = "#e8b98f";
 const BLACK = "#111";
 
-type House = { x: number; w: number; h: number; kind: number };
+type House = { x: number; w: number; h: number; kind: number; counted?: boolean };
+
+const TAX_QUOTES = [
+  "Time to raise taxes!",
+  "That's a new assessment!",
+  "Revaluation season!",
+  "Great — more tax revenue!",
+  "Every roof pays its share!",
+  "Nice jump. Higher bill!",
+  "That one's getting listed!",
+  "Raise those tax rates!",
+];
 
 function drawTracy(c: CanvasRenderingContext2D, x: number, y: number, frame: number, jumping: boolean, dead: boolean) {
   // y = feet baseline
