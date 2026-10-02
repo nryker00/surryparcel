@@ -1,6 +1,7 @@
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { TracyRunDialog } from "@/components/TracyRunDialog";
+import { AsphaltCatcherDialog } from "@/components/AsphaltCatcherDialog";
 import { LogOut, Map as MapIcon, NotebookPen } from "lucide-react";
 import surrySeal from "@/assets/surry-seal.png";
 import { supabase } from "@/integrations/supabase/client";
@@ -10,14 +11,17 @@ import { SyncStatus } from "@/components/SyncStatus";
 export function AppHeader() {
   const navigate = useNavigate();
   const [game, setGame] = useState(false);
+  const [asphalt, setAsphalt] = useState(false);
   const taps = useRef<number[]>([]);
+  const lastTap = useRef(0);
   useEffect(() => {
     let typed = "";
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement | null;
       if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return;
-      typed = (typed + e.key.toLowerCase()).slice(-5);
-      if (typed === "tracy") setGame(true);
+      typed = (typed + e.key.toLowerCase()).slice(-7);
+      if (typed.endsWith("tracy")) setGame(true);
+      if (typed === "asphalt") setAsphalt(true);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -27,6 +31,7 @@ export function AppHeader() {
   return (
     <header className="z-[1000] flex h-14 shrink-0 items-center justify-between gap-2 bg-ink px-3 text-ink-foreground sm:px-5">
       <TracyRunDialog open={game} onOpenChange={setGame} />
+      <AsphaltCatcherDialog open={asphalt} onOpenChange={setAsphalt} />
       <div className="flex items-center gap-2 font-display text-base font-extrabold tracking-tight">
         <img
           src={surrySeal}
@@ -34,8 +39,14 @@ export function AppHeader() {
           className="h-7 w-7 cursor-default rounded-full bg-white object-contain"
           onClick={() => {
             const now = Date.now();
-            taps.current = [...taps.current.filter((t) => now - t < 2000), now];
-            if (taps.current.length >= 5) { taps.current = []; setGame(true); }
+            taps.current = [...taps.current.filter((t) => now - t < 2500), now];
+            window.clearTimeout(lastTap.current);
+            lastTap.current = window.setTimeout(() => {
+              const n = taps.current.length;
+              taps.current = [];
+              if (n >= 7) setAsphalt(true);
+              else if (n >= 5) setGame(true);
+            }, 600);
           }}
         />
         <Link to="/">Surry County Tax Office</Link>
