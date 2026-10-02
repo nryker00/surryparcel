@@ -13,7 +13,7 @@ export function AppHeader() {
     <header className="z-[1000] flex h-14 shrink-0 items-center justify-between gap-2 bg-ink px-3 text-ink-foreground sm:px-5">
       <Link to="/" className="flex items-center gap-2 font-display text-base font-extrabold tracking-tight">
         <img src={surrySeal} alt="Seal of Surry County, North Carolina" className="h-7 w-7 rounded-full bg-white object-contain" />
-        <span className="hidden sm:inline">Surry County Tax Office</span>
+        <span>Surry County Tax Office</span>
       </Link>
       <nav className="flex items-center gap-1">
         <SyncStatus />
