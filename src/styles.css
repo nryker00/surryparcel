@@ -151,3 +151,17 @@
   box-shadow: none;
 }
 .leaflet-tooltip.structure-label::before { display: none; }
+
+.parcel-pin-label span {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  white-space: nowrap;
+  font-family: "JetBrains Mono", monospace;
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--foreground);
+  background: color-mix(in oklab, var(--card) 85%, transparent);
+  padding: 0 3px;
+  border-radius: 3px;
+  pointer-events: none;
+}
