@@ -173,6 +173,27 @@ export function TracyRunDialog({ open, onOpenChange }: { open: boolean; onOpenCh
         for (let gx = -ground; gx < W; gx += 24) c.fillRect(gx + 5, GROUND + 5, 3, 1);
         for (const h of houses) drawHouse(c, h);
         drawTracy(c, 40, y, frame, y < GROUND, state === "over");
+        if (bubble && tick < bubble.until) {
+          const t = bubble.text;
+          c.font = "bold 11px 'JetBrains Mono', monospace";
+          const bw = c.measureText(t).width + 12;
+          const bx = 16, by = y - 44 - 32;
+          c.fillStyle = "#ffffff";
+          c.fillRect(bx, by, bw, 18);
+          c.strokeStyle = INK;
+          c.lineWidth = 2;
+          c.strokeRect(bx, by, bw, 18);
+          c.fillStyle = INK;
+          c.beginPath();
+          c.moveTo(bx + 14, by + 17);
+          c.lineTo(bx + 22, by + 17);
+          c.lineTo(bx + 22, by + 25);
+          c.closePath();
+          c.fill();
+          c.textAlign = "left";
+          c.fillText(t, bx + 6, by + 13);
+          c.textAlign = "right";
+        }
         c.font = "bold 14px 'JetBrains Mono', monospace";
         c.textAlign = "right";
         const s = String(Math.floor(score)).padStart(5, "0");
