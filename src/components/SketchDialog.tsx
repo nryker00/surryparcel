@@ -5,22 +5,42 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 
-/** Common CAMA subarea codes; any custom code can also be typed. */
+/** Surry County CAMA subarea codes; any custom code can also be typed. */
 export const SUBAREA_CODES: { code: string; label: string; living: boolean }[] = [
+  { code: "APT", label: "Apartment", living: false },
+  { code: "FAT", label: "Finished attic", living: false },
+  { code: "UAT", label: "Unfinished attic", living: false },
   { code: "BAS", label: "Base area (1st floor)", living: true },
-  { code: "FUS", label: "Finished upper story", living: true },
-  { code: "FHS", label: "Finished half story", living: true },
-  { code: "FBM", label: "Finished basement", living: false },
+  { code: "SFB", label: "Semi-finished basement", living: false },
+  { code: "FBM", label: "Finished basement", living: true },
+  { code: "SBM", label: "Story basement", living: true },
   { code: "UBM", label: "Unfinished basement", living: false },
-  { code: "OP", label: "Open porch", living: false },
-  { code: "EP", label: "Enclosed porch", living: false },
-  { code: "SP", label: "Screen porch", living: false },
-  { code: "WD", label: "Wood deck", living: false },
-  { code: "PT", label: "Patio", living: false },
+  { code: "CAN", label: "Canopy", living: false },
+  { code: "FCP", label: "Finished carport", living: false },
+  { code: "UCP", label: "Unfinished carport", living: false },
   { code: "FGR", label: "Finished garage", living: false },
   { code: "UGR", label: "Unfinished garage", living: false },
-  { code: "CP", label: "Carport", living: false },
-  { code: "STG", label: "Storage", living: false },
+  { code: "LFT", label: "Loft", living: false },
+  { code: "LLF", label: "Lower level finished", living: true },
+  { code: "LLU", label: "Lower level unfinished", living: false },
+  { code: "NEG", label: "Negative area", living: false },
+  { code: "AOF", label: "Area over garage", living: true },
+  { code: "GOF", label: "Garage overhead", living: true },
+  { code: "FOF", label: "Finished over garage", living: true },
+  { code: "PTO", label: "Patio", living: false },
+  { code: "FEP", label: "Finished enclosed porch", living: true },
+  { code: "UEP", label: "Unfinished enclosed porch", living: false },
+  { code: "FOP", label: "Finished open porch", living: false },
+  { code: "UOP", label: "Unfinished open porch", living: false },
+  { code: "FSP", label: "Finished screened porch", living: false },
+  { code: "STP", label: "Stoop", living: false },
+  { code: "FST", label: "Finished storage", living: false },
+  { code: "UST", label: "Unfinished storage", living: false },
+  { code: "SRH", label: "Sun room (heated)", living: true },
+  { code: "SRU", label: "Sun room (unheated)", living: false },
+  { code: "FUS", label: "Finished upper story", living: true },
+  { code: "UUS", label: "Unfinished upper story", living: false },
+  { code: "WDD", label: "Wood deck", living: false },
 ];
 
 type Pt = { x: number; y: number };
