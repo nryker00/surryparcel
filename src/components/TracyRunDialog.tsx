@@ -9,7 +9,18 @@ const TAN = "#c8ad7f";
 const SKIN = "#e8b98f";
 const BLACK = "#111";
 
-type House = { x: number; w: number; h: number; kind: number };
+type House = { x: number; w: number; h: number; kind: number; counted?: boolean };
+
+const TAX_QUOTES = [
+  "Time to raise taxes!",
+  "That's a new assessment!",
+  "Revaluation season!",
+  "Great — more tax revenue!",
+  "Every roof pays its share!",
+  "Nice jump. Higher bill!",
+  "That one's getting listed!",
+  "Raise those tax rates!",
+];
 
 function drawTracy(c: CanvasRenderingContext2D, x: number, y: number, frame: number, jumping: boolean, dead: boolean) {
   // y = feet baseline
@@ -102,9 +113,12 @@ export function TracyRunDialog({ open, onOpenChange }: { open: boolean; onOpenCh
       let y = GROUND, vy = 0, speed = 6, score = 0, frame = 0, tick = 0, ground = 0;
       let houses: House[] = [];
       let nextGap = 60;
+      let jumped = 0;
+      let bubble: { text: string; until: number } | null = null;
       const clouds = [{ x: 120, y: 30 }, { x: 420, y: 55 }];
       const reset = () => {
         y = GROUND; vy = 0; speed = 6; score = 0; houses = []; nextGap = 60; state = "run";
+        jumped = 0; bubble = null;
       };
       jumpRef.current = () => {
         if (state !== "run") return reset();
@@ -123,6 +137,13 @@ export function TracyRunDialog({ open, onOpenChange }: { open: boolean; onOpenCh
           ground = (ground + speed) % 24;
           for (const h of houses) h.x -= speed;
           houses = houses.filter((h) => h.x + h.w > -10);
+          for (const h of houses) {
+            if (!h.counted && h.x + h.w < 40) {
+              h.counted = true;
+              jumped++;
+              if (jumped % 10 === 0) bubble = { text: TAX_QUOTES[Math.floor(Math.random() * TAX_QUOTES.length)]!, until: tick + 170 };
+            }
+          }
           if (--nextGap <= 0) {
             const kind = Math.floor(Math.random() * 3);
             houses.push({ x: W + 10, w: kind === 1 ? 40 : 24 + Math.random() * 10, h: kind === 1 ? 18 : 22 + Math.random() * 10, kind });
@@ -152,6 +173,27 @@ export function TracyRunDialog({ open, onOpenChange }: { open: boolean; onOpenCh
         for (let gx = -ground; gx < W; gx += 24) c.fillRect(gx + 5, GROUND + 5, 3, 1);
         for (const h of houses) drawHouse(c, h);
         drawTracy(c, 40, y, frame, y < GROUND, state === "over");
+        if (bubble && tick < bubble.until) {
+          const t = bubble.text;
+          c.font = "bold 11px 'JetBrains Mono', monospace";
+          const bw = c.measureText(t).width + 12;
+          const bx = 16, by = y - 44 - 32;
+          c.fillStyle = "#ffffff";
+          c.fillRect(bx, by, bw, 18);
+          c.strokeStyle = INK;
+          c.lineWidth = 2;
+          c.strokeRect(bx, by, bw, 18);
+          c.fillStyle = INK;
+          c.beginPath();
+          c.moveTo(bx + 14, by + 17);
+          c.lineTo(bx + 22, by + 17);
+          c.lineTo(bx + 22, by + 25);
+          c.closePath();
+          c.fill();
+          c.textAlign = "left";
+          c.fillText(t, bx + 6, by + 13);
+          c.textAlign = "right";
+        }
         c.font = "bold 14px 'JetBrains Mono', monospace";
         c.textAlign = "right";
         const s = String(Math.floor(score)).padStart(5, "0");
