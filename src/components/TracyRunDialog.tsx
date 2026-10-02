@@ -22,7 +22,7 @@ const TAX_QUOTES = [
   "Raise those tax rates!",
 ];
 
-function drawTracy(c: CanvasRenderingContext2D, x: number, y: number, frame: number, jumping: boolean, dead: boolean) {
+export function drawTracy(c: CanvasRenderingContext2D, x: number, y: number, frame: number, jumping: boolean, dead: boolean) {
   // y = feet baseline
   const top = y - 44;
   // head (fully bald)
