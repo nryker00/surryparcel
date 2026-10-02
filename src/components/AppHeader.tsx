@@ -1,4 +1,6 @@
 import { Link, useNavigate } from "@tanstack/react-router";
+import { useEffect, useRef, useState } from "react";
+import { TracyRunDialog } from "@/components/TracyRunDialog";
 import { LogOut, Map as MapIcon, NotebookPen } from "lucide-react";
 import surrySeal from "@/assets/surry-seal.png";
 import { supabase } from "@/integrations/supabase/client";
@@ -7,14 +9,37 @@ import { SyncStatus } from "@/components/SyncStatus";
 
 export function AppHeader() {
   const navigate = useNavigate();
+  const [game, setGame] = useState(false);
+  const taps = useRef<number[]>([]);
+  useEffect(() => {
+    let typed = "";
+    const onKey = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement | null;
+      if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return;
+      typed = (typed + e.key.toLowerCase()).slice(-5);
+      if (typed === "tracy") setGame(true);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
   const tab =
     "inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-semibold text-ink-foreground/75 transition-colors hover:text-ink-foreground";
   return (
     <header className="z-[1000] flex h-14 shrink-0 items-center justify-between gap-2 bg-ink px-3 text-ink-foreground sm:px-5">
-      <Link to="/" className="flex items-center gap-2 font-display text-base font-extrabold tracking-tight">
-        <img src={surrySeal} alt="Seal of Surry County, North Carolina" className="h-7 w-7 rounded-full bg-white object-contain" />
-        <span>Surry County Tax Office</span>
-      </Link>
+      <TracyRunDialog open={game} onOpenChange={setGame} />
+      <div className="flex items-center gap-2 font-display text-base font-extrabold tracking-tight">
+        <img
+          src={surrySeal}
+          alt="Seal of Surry County, North Carolina"
+          className="h-7 w-7 cursor-default rounded-full bg-white object-contain"
+          onClick={() => {
+            const now = Date.now();
+            taps.current = [...taps.current.filter((t) => now - t < 2000), now];
+            if (taps.current.length >= 5) { taps.current = []; setGame(true); }
+          }}
+        />
+        <Link to="/">Surry County Tax Office</Link>
+      </div>
       <nav className="flex items-center gap-1">
         <SyncStatus />
         <Link to="/map" className={tab} activeProps={{ className: "bg-ink-foreground/15 !text-ink-foreground" }}>
