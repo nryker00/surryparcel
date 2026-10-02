@@ -137,6 +137,13 @@ export function TracyRunDialog({ open, onOpenChange }: { open: boolean; onOpenCh
           ground = (ground + speed) % 24;
           for (const h of houses) h.x -= speed;
           houses = houses.filter((h) => h.x + h.w > -10);
+          for (const h of houses) {
+            if (!h.counted && h.x + h.w < 40) {
+              h.counted = true;
+              jumped++;
+              if (jumped % 10 === 0) bubble = { text: TAX_QUOTES[Math.floor(Math.random() * TAX_QUOTES.length)], until: tick + 170 };
+            }
+          }
           if (--nextGap <= 0) {
             const kind = Math.floor(Math.random() * 3);
             houses.push({ x: W + 10, w: kind === 1 ? 40 : 24 + Math.random() * 10, h: kind === 1 ? 18 : 22 + Math.random() * 10, kind });
