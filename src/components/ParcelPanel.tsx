@@ -135,7 +135,17 @@ function InfoTab({ parcel }: { parcel: ParcelFeature }) {
         <Row k="Parcel number" v={p.Parcel} mono />
       </section>
       <div className="space-y-2">
-        <Button className="w-full" onClick={() => setCardOpen(true)}>
+        <Button
+          className="w-full"
+          onClick={() => {
+            // On phones, open the card in its own tab; on desktop, show it in-app.
+            if (window.matchMedia("(max-width: 767px)").matches) {
+              window.open(recordCardUrl(p.Parcel), "_blank", "noopener");
+            } else {
+              setCardOpen(true);
+            }
+          }}
+        >
           <ExternalLink className="h-4 w-4" /> View property record card
         </Button>
         <RecordCardViewer pin={p.Parcel} open={cardOpen} onOpenChange={setCardOpen} />
