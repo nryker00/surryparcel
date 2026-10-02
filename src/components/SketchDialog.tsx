@@ -1,0 +1,275 @@
+import { useMemo, useState } from "react";
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Loader2, Plus, Trash2, Undo2 } from "lucide-react";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { cn } from "@/lib/utils";
+
+/** Common CAMA subarea codes; any custom code can also be typed. */
+export const SUBAREA_CODES: { code: string; label: string; living: boolean }[] = [
+  { code: "BAS", label: "Base area (1st floor)", living: true },
+  { code: "FUS", label: "Finished upper story", living: true },
+  { code: "FHS", label: "Finished half story", living: true },
+  { code: "FBM", label: "Finished basement", living: false },
+  { code: "UBM", label: "Unfinished basement", living: false },
+  { code: "OP", label: "Open porch", living: false },
+  { code: "EP", label: "Enclosed porch", living: false },
+  { code: "SP", label: "Screen porch", living: false },
+  { code: "WD", label: "Wood deck", living: false },
+  { code: "PT", label: "Patio", living: false },
+  { code: "FGR", label: "Finished garage", living: false },
+  { code: "UGR", label: "Unfinished garage", living: false },
+  { code: "CP", label: "Carport", living: false },
+  { code: "STG", label: "Storage", living: false },
+];
+
+type Pt = { x: number; y: number };
+type Section = { code: string; start: Pt; pts: Pt[] }; // pts includes start as first point
+
+const area = (pts: Pt[]) => {
+  let s = 0;
+  for (let i = 0; i < pts.length; i++) {
+    const a = pts[i]!, b = pts[(i + 1) % pts.length]!;
+    s += a.x * b.y - b.x * a.y;
+  }
+  return Math.abs(s) / 2;
+};
+const perim = (pts: Pt[], closed: boolean) => {
+  let s = 0;
+  const n = closed ? pts.length : pts.length - 1;
+  for (let i = 0; i < n; i++) {
+    const a = pts[i]!, b = pts[(i + 1) % pts.length]!;
+    s += Math.hypot(b.x - a.x, b.y - a.y);
+  }
+  return s;
+};
+const isClosed = (s: Section) => {
+  if (s.pts.length < 4) return false;
+  const a = s.pts[0]!, b = s.pts[s.pts.length - 1]!;
+  return Math.abs(a.x - b.x) < 0.01 && Math.abs(a.y - b.y) < 0.01;
+};
+const ring = (s: Section) => (isClosed(s) ? s.pts.slice(0, -1) : s.pts);
+const fmt = (n: number) => (Math.round(n * 10) / 10).toLocaleString();
+const isLiving = (code: string) => SUBAREA_CODES.find((c) => c.code === code)?.living ?? false;
+
+export function SketchDialog({
+  open, onOpenChange, parcelId, onSave,
+}: { open: boolean; onOpenChange: (o: boolean) => void; parcelId: string; onSave: (file: File) => Promise<void> }) {
+  const [sections, setSections] = useState<Section[]>([{ code: "BAS", start: { x: 0, y: 0 }, pts: [{ x: 0, y: 0 }] }]);
+  const [active, setActive] = useState(0);
+  const [len, setLen] = useState("");
+  const [moveMode, setMoveMode] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const cur = sections[active]!;
+
+  const update = (fn: (s: Section) => Section) =>
+    setSections((all) => all.map((s, i) => (i === active ? fn(s) : s)));
+
+  const step = (dx: number, dy: number) => {
+    const d = parseFloat(len);
+    if (!d || d <= 0) return;
+    update((s) => {
+      if (moveMode) {
+        if (s.pts.length > 1) return s;
+        const p = { x: s.start.x + dx * d, y: s.start.y + dy * d };
+        return { ...s, start: p, pts: [p] };
+      }
+      if (isClosed(s)) return s;
+      const last = s.pts[s.pts.length - 1]!;
+      return { ...s, pts: [...s.pts, { x: last.x + dx * d, y: last.y + dy * d }] };
+    });
+    setLen("");
+  };
+  const close = () => update((s) => (s.pts.length >= 3 && !isClosed(s) ? { ...s, pts: [...s.pts, s.pts[0]!] } : s));
+  const undo = () => update((s) => (s.pts.length > 1 ? { ...s, pts: s.pts.slice(0, -1) } : s));
+  const addSection = () => {
+    const anchor = sections[active]!.pts[0]!;
+    setSections((all) => [...all, { code: "OP", start: anchor, pts: [anchor] }]);
+    setActive(sections.length);
+    setMoveMode(true);
+  };
+  const removeSection = (i: number) => {
+    if (sections.length === 1) return;
+    setSections((all) => all.filter((_, j) => j !== i));
+    setActive(0);
+  };
+  const reset = () => {
+    setSections([{ code: "BAS", start: { x: 0, y: 0 }, pts: [{ x: 0, y: 0 }] }]);
+    setActive(0); setLen(""); setMoveMode(false);
+  };
+
+  const totals = useMemo(() => {
+    const by = new Map<string, number>();
+    let gla = 0;
+    for (const s of sections) if (isClosed(s)) {
+      const a = area(ring(s));
+      by.set(s.code, (by.get(s.code) ?? 0) + a);
+      if (isLiving(s.code)) gla += a;
+    }
+    return { by, gla };
+  }, [sections]);
+
+  // Bounds for drawing
+  const all = sections.flatMap((s) => s.pts);
+  const minX = Math.min(...all.map((p) => p.x), 0), maxX = Math.max(...all.map((p) => p.x), 10);
+  const minY = Math.min(...all.map((p) => p.y), 0), maxY = Math.max(...all.map((p) => p.y), 10);
+
+  const save = async () => {
+    const W = 1200, H = 1000, pad = 90, header = 110, footer = 40 + totals.by.size * 28 + 40;
+    const spanX = maxX - minX || 1, spanY = maxY - minY || 1;
+    const scale = Math.min((W - pad * 2) / spanX, (H - header - footer - pad) / spanY);
+    const ox = (W - spanX * scale) / 2 - minX * scale;
+    const oy = header + pad / 2 - minY * scale;
+    const c = document.createElement("canvas");
+    c.width = W; c.height = H;
+    const g = c.getContext("2d")!;
+    g.fillStyle = "#ffffff"; g.fillRect(0, 0, W, H);
+    // grid
+    g.strokeStyle = "#eef0ec"; g.lineWidth = 1;
+    const gridFt = scale > 12 ? 5 : 10;
+    for (let x = Math.floor(minX / gridFt) * gridFt; x <= maxX; x += gridFt) { g.beginPath(); g.moveTo(ox + x * scale, oy + minY * scale); g.lineTo(ox + x * scale, oy + maxY * scale); g.stroke(); }
+    for (let y = Math.floor(minY / gridFt) * gridFt; y <= maxY; y += gridFt) { g.beginPath(); g.moveTo(ox + minX * scale, oy + y * scale); g.lineTo(ox + maxX * scale, oy + y * scale); g.stroke(); }
+    g.fillStyle = "#1f2a1f"; g.font = "bold 30px Arial"; g.fillText(`Area sketch — Parcel ${parcelId}`, 40, 50);
+    g.font = "18px Arial"; g.fillStyle = "#555"; g.fillText(new Date().toLocaleString(), 40, 80);
+    for (const s of sections) {
+      const r = ring(s); if (r.length < 2) continue;
+      g.beginPath();
+      r.forEach((p, i) => (i ? g.lineTo(ox + p.x * scale, oy + p.y * scale) : g.moveTo(ox + p.x * scale, oy + p.y * scale)));
+      if (isClosed(s)) { g.closePath(); g.fillStyle = isLiving(s.code) ? "rgba(46,94,62,0.12)" : "rgba(196,140,40,0.12)"; g.fill(); }
+      g.strokeStyle = "#1f2a1f"; g.lineWidth = 3; g.stroke();
+      // wall dims
+      g.font = "16px Arial"; g.fillStyle = "#1f2a1f"; g.textAlign = "center";
+      const segs = isClosed(s) ? r.length : r.length - 1;
+      for (let i = 0; i < segs; i++) {
+        const a = r[i]!, b = r[(i + 1) % r.length]!;
+        const L = Math.hypot(b.x - a.x, b.y - a.y);
+        const mx = ox + ((a.x + b.x) / 2) * scale, my = oy + ((a.y + b.y) / 2) * scale;
+        const nx = -(b.y - a.y) / L, ny = (b.x - a.x) / L;
+        g.fillText(`${fmt(L)}'`, mx + nx * 14, my + ny * 14 + 5);
+      }
+      if (isClosed(s)) {
+        const cx = r.reduce((t, p) => t + p.x, 0) / r.length, cy = r.reduce((t, p) => t + p.y, 0) / r.length;
+        g.font = "bold 20px Arial"; g.fillText(s.code, ox + cx * scale, oy + cy * scale - 4);
+        g.font = "16px Arial"; g.fillText(`${fmt(area(r))} sf`, ox + cx * scale, oy + cy * scale + 18);
+      }
+      g.textAlign = "left";
+    }
+    let y = H - footer + 30;
+    g.font = "bold 20px Arial"; g.fillStyle = "#1f2a1f"; g.fillText("Subarea totals", 40, y);
+    g.font = "18px Arial";
+    for (const [code, a] of totals.by) { y += 28; g.fillText(`${code}  ${SUBAREA_CODES.find((x) => x.code === code)?.label ?? ""}: ${fmt(a)} sf`, 40, y); }
+    g.font = "bold 20px Arial"; g.fillText(`Heated living area: ${fmt(totals.gla)} sf`, W - 420, H - footer + 30);
+    const blob: Blob = await new Promise((res) => c.toBlob((b) => res(b!), "image/png"));
+    setSaving(true);
+    try {
+      await onSave(new File([blob], `sketch-${Date.now()}.png`, { type: "image/png" }));
+      reset(); onOpenChange(false);
+    } finally { setSaving(false); }
+  };
+
+  // SVG preview
+  const vbPad = 6;
+  const vb = `${minX - vbPad} ${minY - vbPad} ${maxX - minX + vbPad * 2} ${maxY - minY + vbPad * 2}`;
+  const fs = Math.max(maxX - minX, maxY - minY) / 28;
+  const anyClosed = sections.some(isClosed);
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-h-[95vh] max-w-3xl overflow-y-auto">
+        <DialogHeader><DialogTitle>Area sketch — <span className="font-mono">{parcelId}</span></DialogTitle></DialogHeader>
+        <div className="grid gap-4 md:grid-cols-[1fr_260px]">
+          <div className="aspect-square w-full rounded-md border bg-card">
+            <svg viewBox={vb} className="h-full w-full">
+              <defs>
+                <pattern id="grid5" width="5" height="5" patternUnits="userSpaceOnUse">
+                  <path d="M5 0H0V5" fill="none" stroke="var(--border)" strokeWidth={0.15} />
+                </pattern>
+              </defs>
+              <rect x={minX - vbPad} y={minY - vbPad} width={maxX - minX + vbPad * 2} height={maxY - minY + vbPad * 2} fill="url(#grid5)" />
+              {sections.map((s, i) => {
+                const r = ring(s); const closed = isClosed(s);
+                const d = r.map((p, j) => `${j ? "L" : "M"}${p.x} ${p.y}`).join(" ") + (closed ? "Z" : "");
+                const segs = closed ? r.length : r.length - 1;
+                return (
+                  <g key={i} onClick={() => setActive(i)} className="cursor-pointer">
+                    <path d={d} fill={closed ? (isLiving(s.code) ? "var(--primary)" : "var(--accent)") : "none"} fillOpacity={0.15}
+                      stroke={i === active ? "var(--primary)" : "var(--foreground)"} strokeWidth={i === active ? fs * 0.18 : fs * 0.1} />
+                    {Array.from({ length: segs }).map((_, j) => {
+                      const a = r[j]!, b = r[(j + 1) % r.length]!;
+                      return <text key={j} x={(a.x + b.x) / 2} y={(a.y + b.y) / 2} fontSize={fs * 0.8} textAnchor="middle" fill="var(--foreground)" className="font-mono">{fmt(Math.hypot(b.x - a.x, b.y - a.y))}'</text>;
+                    })}
+                    {closed && (() => {
+                      const cx = r.reduce((t, p) => t + p.x, 0) / r.length, cy = r.reduce((t, p) => t + p.y, 0) / r.length;
+                      return <text x={cx} y={cy} fontSize={fs} textAnchor="middle" fontWeight="bold" fill="var(--foreground)">{s.code} {fmt(area(r))}sf</text>;
+                    })()}
+                    {i === active && <circle cx={s.pts[s.pts.length - 1]!.x} cy={s.pts[s.pts.length - 1]!.y} r={fs * 0.35} fill="var(--accent)" />}
+                  </g>
+                );
+              })}
+            </svg>
+          </div>
+
+          <div className="space-y-3">
+            <div className="space-y-1">
+              <p className="text-xs font-medium text-muted-foreground">Subareas</p>
+              {sections.map((s, i) => (
+                <div key={i} className={cn("flex items-center gap-2 rounded border px-2 py-1 text-sm", i === active && "border-primary bg-primary/5")}>
+                  <button className="flex-1 text-left" onClick={() => { setActive(i); setMoveMode(false); }}>
+                    <span className="font-mono font-semibold">{s.code}</span>{" "}
+                    <span className="text-muted-foreground">{isClosed(s) ? `${fmt(area(ring(s)))} sf` : "open"}</span>
+                  </button>
+                  {sections.length > 1 && <button aria-label="Remove subarea" onClick={() => removeSection(i)}><Trash2 className="h-3.5 w-3.5 text-muted-foreground" /></button>}
+                </div>
+              ))}
+              <Button size="sm" variant="outline" className="w-full" onClick={addSection}><Plus className="h-4 w-4" /> Add subarea</Button>
+            </div>
+
+            <div className="space-y-1">
+              <p className="text-xs font-medium text-muted-foreground">Code</p>
+              <Input list="subarea-codes" value={cur.code} onChange={(e) => update((s) => ({ ...s, code: e.target.value.toUpperCase().slice(0, 6) }))} className="font-mono" />
+              <datalist id="subarea-codes">{SUBAREA_CODES.map((c) => <option key={c.code} value={c.code}>{c.label}</option>)}</datalist>
+            </div>
+
+            {cur.pts.length === 1 && (
+              <label className="flex items-center gap-2 text-sm">
+                <input type="checkbox" checked={moveMode} onChange={(e) => setMoveMode(e.target.checked)} />
+                Move start point (no line)
+              </label>
+            )}
+
+            <div className="space-y-2">
+              <Input inputMode="decimal" placeholder="Length in feet" value={len} onChange={(e) => setLen(e.target.value)} className="font-mono" />
+              <div className="grid grid-cols-3 gap-1">
+                <span />
+                <Button variant="secondary" onClick={() => step(0, -1)} aria-label="Up"><ArrowUp className="h-4 w-4" /></Button>
+                <span />
+                <Button variant="secondary" onClick={() => step(-1, 0)} aria-label="Left"><ArrowLeft className="h-4 w-4" /></Button>
+                <Button variant="outline" onClick={undo} aria-label="Undo"><Undo2 className="h-4 w-4" /></Button>
+                <Button variant="secondary" onClick={() => step(1, 0)} aria-label="Right"><ArrowRight className="h-4 w-4" /></Button>
+                <span />
+                <Button variant="secondary" onClick={() => step(0, 1)} aria-label="Down"><ArrowDown className="h-4 w-4" /></Button>
+                <span />
+              </div>
+              <Button variant="outline" className="w-full" onClick={close} disabled={cur.pts.length < 3 || isClosed(cur)}>Close shape</Button>
+              {!isClosed(cur) && cur.pts.length > 1 && (
+                <p className="text-xs text-muted-foreground">Perimeter so far: {fmt(perim(cur.pts, false))}'</p>
+              )}
+            </div>
+
+            <div className="rounded border bg-muted/40 p-2 text-sm">
+              <p className="font-semibold">Heated living area: <span className="font-mono">{fmt(totals.gla)} sf</span></p>
+              {[...totals.by].map(([c, a]) => <p key={c} className="font-mono text-xs">{c}: {fmt(a)} sf</p>)}
+            </div>
+
+            <div className="flex gap-2">
+              <Button variant="ghost" onClick={reset}>Clear</Button>
+              <Button className="flex-1" onClick={save} disabled={!anyClosed || saving}>
+                {saving && <Loader2 className="h-4 w-4 animate-spin" />} Save to parcel
+              </Button>
+            </div>
+          </div>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
