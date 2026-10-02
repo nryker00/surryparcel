@@ -71,6 +71,7 @@ function Row({ k, v, mono }: { k: string; v: React.ReactNode; mono?: boolean }) 
 
 function InfoTab({ parcel }: { parcel: ParcelFeature }) {
   const p = parcel.properties;
+  const [cardOpen, setCardOpen] = useState(false);
   return (
     <div className="space-y-5 pt-2">
       <section>
@@ -95,12 +96,10 @@ function InfoTab({ parcel }: { parcel: ParcelFeature }) {
         <Row k="Parcel number" v={p.Parcel} mono />
       </section>
       <div className="space-y-2">
-        <Button
-          className="w-full"
-          onClick={() => window.open(recordCardUrl(p.Parcel), "_blank", "noopener")}
-        >
+        <Button className="w-full" onClick={() => setCardOpen(true)}>
           <ExternalLink className="h-4 w-4" /> View property record card
         </Button>
+        <RecordCardViewer pin={p.Parcel} open={cardOpen} onOpenChange={setCardOpen} />
         <div className="grid grid-cols-2 gap-2">
           <Button variant="outline" size="sm" onClick={() => window.open(COUNTY_TAX_BILL_URL, "_blank", "noopener")}>
             Tax bills
