@@ -29,6 +29,8 @@ export function ParcelMap({ notes, selected, onSelect }: Props) {
   const notedIds = useRef<Set<string>>(new Set());
   const onSelectRef = useRef(onSelect);
   onSelectRef.current = onSelect;
+  const selectedRef = useRef(selected);
+  selectedRef.current = selected;
   const [ready, setReady] = useState(false);
   const [zoomHint, setZoomHint] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -55,6 +57,8 @@ export function ParcelMap({ notes, selected, onSelect }: Props) {
       LRef.current = L;
       const map = L.map(el.current, { zoomControl: false }).setView(SURRY_CENTER, 11);
       mapRef.current = map;
+      let hasNavigated = false;
+      map.on("movestart", () => { hasNavigated = true; });
       L.control.zoom({ position: "bottomright" }).addTo(map);
       const esri = (name: string) =>
         L.tileLayer(`https://server.arcgisonline.com/ArcGIS/rest/services/${name}/MapServer/tile/{z}/{y}/{x}`, {
@@ -92,10 +96,14 @@ export function ParcelMap({ notes, selected, onSelect }: Props) {
       fetch("/surry-boundary.geojson")
         .then((r) => r.json())
         .then((gj) => {
-          L.geoJSON(gj, {
+          if (cancelled) return;
+          const boundary = L.geoJSON(gj, {
             interactive: false,
             style: { color: "#f5b301", weight: 3, opacity: 0.95, fill: false, dashArray: "8 6" },
           }).addTo(map);
+          if (!hasNavigated && !selectedRef.current) {
+            map.fitBounds(boundary.getBounds(), { padding: [24, 24] });
+          }
         })
         .catch(() => {});
 
@@ -178,7 +186,6 @@ export function ParcelMap({ notes, selected, onSelect }: Props) {
       });
       load();
       setReady(true);
-      locate(true);
     })();
     return () => {
       cancelled = true;

@@ -18,6 +18,8 @@ export const Route = createFileRoute("/_authenticated/notes")({
       { name: "description", content: "All of your parcel notes in one list, with the parcel each is attached to." },
       { property: "og:title", content: "My notes — Surry County Tax Office" },
       { property: "og:description", content: "All of your parcel notes in one list, with the parcel each is attached to." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
   component: NotesPage,

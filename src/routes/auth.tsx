@@ -15,6 +15,8 @@ export const Route = createFileRoute("/auth")({
       { name: "description", content: "Sign in to your private Surry County parcel notes and photos." },
       { property: "og:title", content: "Sign in — Surry County Tax Office" },
       { property: "og:description", content: "Sign in to your private Surry County parcel notes and photos." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
   component: AuthPage,
