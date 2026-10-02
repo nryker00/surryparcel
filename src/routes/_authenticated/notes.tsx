@@ -7,7 +7,7 @@ import { AppHeader } from "@/components/AppHeader";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import { NOTE_TAGS, notesQuery, notesToCsv } from "@/lib/notes";
+import { NOTE_TAGS, notesQuery, notesToCsv, recentPhotosQuery } from "@/lib/notes";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/notes")({
@@ -25,6 +25,7 @@ export const Route = createFileRoute("/_authenticated/notes")({
 function NotesPage() {
   const qc = useQueryClient();
   const { data: notes = [], isLoading } = useQuery(notesQuery);
+  const { data: photos = [] } = useQuery(recentPhotosQuery);
   const [q, setQ] = useState("");
   const [tag, setTag] = useState<string | null>(null);
 
@@ -89,6 +90,23 @@ function NotesPage() {
             </button>
           ))}
         </div>
+
+        {photos.length > 0 && (
+          <section className="mt-6">
+            <h2 className="font-mono text-xs uppercase tracking-[0.2em] text-muted-foreground">Recent photos</h2>
+            <div className="mt-2 flex gap-2 overflow-x-auto pb-2">
+              {photos.map((p) => (
+                <Link key={p.id} to="/map" search={{ parcel: p.parcel_id }} className="group w-28 shrink-0">
+                  <div className="aspect-square overflow-hidden rounded-md border bg-muted">
+                    {p.url && <img src={p.url} alt={p.caption ?? `Photo of parcel ${p.parcel_id}`} loading="lazy" className="h-full w-full object-cover" />}
+                  </div>
+                  <div className="mt-1 truncate font-mono text-[10px] text-muted-foreground group-hover:text-primary">PIN {p.parcel_id}</div>
+                  <div className="font-mono text-[10px] text-muted-foreground">{new Date(p.created_at).toLocaleDateString()}</div>
+                </Link>
+              ))}
+            </div>
+          </section>
+        )}
 
         <div className="mt-6 space-y-3">
           {isLoading && <p className="text-muted-foreground">Loading…</p>}

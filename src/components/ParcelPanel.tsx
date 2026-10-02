@@ -240,7 +240,7 @@ function PhotosTab({ parcelId }: { parcelId: string }) {
         if (e2) throw e2;
       }
       toast.success("Photo uploaded");
-      qc.invalidateQueries({ queryKey: ["photos", parcelId] });
+      qc.invalidateQueries({ queryKey: ["photos"] });
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Upload failed");
     } finally {
@@ -253,7 +253,7 @@ function PhotosTab({ parcelId }: { parcelId: string }) {
   const remove = async (id: string, path: string) => {
     await supabase.storage.from("parcel-photos").remove([path]);
     await supabase.from("parcel_photos").delete().eq("id", id);
-    qc.invalidateQueries({ queryKey: ["photos", parcelId] });
+    qc.invalidateQueries({ queryKey: ["photos"] });
   };
 
   return (
