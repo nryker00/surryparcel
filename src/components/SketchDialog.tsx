@@ -219,7 +219,7 @@ export function SketchDialog({
   };
   const reset = () => {
     setSections([{ code: "BAS", start: { x: 0, y: 0 }, pts: [{ x: 0, y: 0 }] }]);
-    setActive(0); setLen(""); setMoveMode(false); clearPend();
+    setActive(0); setLen(""); setMoveMode(false); setView(null); clearPend();
   };
 
   const totals = useMemo(() => {
@@ -351,19 +351,38 @@ export function SketchDialog({
       }}>
         <DialogHeader><DialogTitle>Area sketch — <span className="font-mono">{parcelId}</span></DialogTitle></DialogHeader>
         <div className="grid gap-4 md:grid-cols-[1fr_260px]">
-          <div className="aspect-square w-full rounded-md border bg-card">
-            <svg viewBox={vb} className="h-full w-full">
+          <div className="relative aspect-square w-full rounded-md border bg-card">
+            <svg ref={svgRef} viewBox={vb} className="h-full w-full select-none"
+              style={{ touchAction: zoom > 1 ? "none" : undefined, cursor: zoom > 1 ? "grab" : undefined }}
+              onPointerDown={(e) => {
+                panMovedRef.current = false;
+                if (zoom <= 1) return;
+                const rect = svgRef.current!.getBoundingClientRect();
+                dragRef.current = { sx: e.clientX, sy: e.clientY, x: view!.x, y: view!.y, scale: bW / zoom / rect.width };
+                svgRef.current!.setPointerCapture(e.pointerId);
+              }}
+              onPointerMove={(e) => {
+                const d = dragRef.current;
+                if (!d) return;
+                if (Math.hypot(e.clientX - d.sx, e.clientY - d.sy) > 5) panMovedRef.current = true;
+                if (!panMovedRef.current) return;
+                const b = boxRef.current, nw = b.w / zoom, nh = b.h / zoom;
+                const dx = (e.clientX - d.sx) * d.scale, dy = (e.clientY - d.sy) * d.scale;
+                setView((v0) => (v0 ? { ...v0, x: clamp(d.x - dx, b.x, b.x + b.w - nw), y: clamp(d.y - dy, b.y, b.y + b.h - nh) } : v0));
+              }}
+              onPointerUp={() => { dragRef.current = null; }}
+            >
               <defs>
                 <pattern id="grid5" width="5" height="5" patternUnits="userSpaceOnUse">
                   <path d="M5 0H0V5" fill="none" stroke="var(--border)" strokeWidth={0.15} />
                 </pattern>
               </defs>
-              <rect x={minX - vbPad} y={minY - vbPad} width={maxX - minX + vbPad * 2} height={maxY - minY + vbPad * 2} fill="url(#grid5)" />
+              <rect x={bX} y={bY} width={bW} height={bH} fill="url(#grid5)" />
               {sections.map((s, i) => {
                 const r = ring(s); const closed = isClosed(s);
                 const d = r.map((p, j) => `${j ? "L" : "M"}${p.x} ${p.y}`).join(" ") + (closed ? "Z" : "");
                 return (
-                  <g key={i} onClick={() => setActive(i)} className="cursor-pointer">
+                  <g key={i} onClick={() => { if (panMovedRef.current) return; setActive(i); }} className="cursor-pointer">
                     <path d={d} fill={closed ? (isLiving(s.code) ? "var(--primary)" : "var(--accent)") : "none"} fillOpacity={0.15}
                       stroke={i === active ? "var(--primary)" : "var(--foreground)"} strokeWidth={i === active ? fs * 0.18 : fs * 0.1} />
                     {mergedSegs(r, closed).map((m, j) => {
@@ -383,6 +402,11 @@ export function SketchDialog({
                   fill="none" stroke="var(--accent)" strokeWidth={fs * 0.18} strokeDasharray={`${fs * 0.5} ${fs * 0.3}`} />
               )}
             </svg>
+            <div className="absolute right-2 top-2 flex flex-col gap-1">
+              <Button size="icon" variant="secondary" className="h-8 w-8" aria-label="Zoom in" onClick={() => zoomBy(1.5)}><ZoomIn className="h-4 w-4" /></Button>
+              <Button size="icon" variant="secondary" className="h-8 w-8" aria-label="Zoom out" onClick={() => zoomBy(1 / 1.5)} disabled={zoom <= 1}><ZoomOut className="h-4 w-4" /></Button>
+              {zoom > 1 && <Button size="sm" variant="secondary" className="h-8" onClick={() => setView(null)}>Reset</Button>}
+            </div>
           </div>
 
           <div className="space-y-3">
