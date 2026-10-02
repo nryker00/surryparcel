@@ -113,9 +113,12 @@ export function TracyRunDialog({ open, onOpenChange }: { open: boolean; onOpenCh
       let y = GROUND, vy = 0, speed = 6, score = 0, frame = 0, tick = 0, ground = 0;
       let houses: House[] = [];
       let nextGap = 60;
+      let jumped = 0;
+      let bubble: { text: string; until: number } | null = null;
       const clouds = [{ x: 120, y: 30 }, { x: 420, y: 55 }];
       const reset = () => {
         y = GROUND; vy = 0; speed = 6; score = 0; houses = []; nextGap = 60; state = "run";
+        jumped = 0; bubble = null;
       };
       jumpRef.current = () => {
         if (state !== "run") return reset();
