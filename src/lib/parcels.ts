@@ -85,7 +85,7 @@ export function searchParcels(q: string) {
   const m = t.match(/^(\d+)\s+(.+)$/);
   let where: string;
   if (m) {
-    where = `HouseNumber = ${Number(m[1])} AND UPPER(StreetName) LIKE '${esc(m[2]).split(" ")[0]}%'`;
+    where = `HouseNumber = ${Number(m[1])} AND UPPER(StreetName) LIKE '${esc(m[2] ?? "").split(" ")[0] ?? ""}%'`;
   } else if (/^\d{4,}$/.test(t)) {
     where = `Parcel LIKE '${esc(t)}%'`;
   } else {

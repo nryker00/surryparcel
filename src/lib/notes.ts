@@ -28,7 +28,7 @@ export const notesQuery = queryOptions({
   },
 });
 
-export type ParcelPhoto = { id: string; parcel_id: string; storage_path: string; caption: string | null; created_at: string; url?: string };
+export type ParcelPhoto = { id: string; parcel_id: string; storage_path: string; caption: string | null; created_at: string; url: string | null | undefined };
 
 export const photosQuery = (parcelId: string) =>
   queryOptions({
