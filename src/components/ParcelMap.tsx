@@ -89,6 +89,16 @@ export function ParcelMap({ notes, selected, onSelect }: Props) {
         .addTo(map);
       map.on("overlayadd", (e: any) => e.layer === pinLabels && drawPins());
 
+      fetch("/surry-boundary.geojson")
+        .then((r) => r.json())
+        .then((gj) => {
+          L.geoJSON(gj, {
+            interactive: false,
+            style: { color: "#f5b301", weight: 3, opacity: 0.95, fill: false, dashArray: "8 6" },
+          }).addTo(map);
+        })
+        .catch(() => {});
+
       parcelLayer.current = L.geoJSON(undefined, {
         interactive: false,
         style: (f) => styleParcel((f?.properties as any)?.Parcel),
