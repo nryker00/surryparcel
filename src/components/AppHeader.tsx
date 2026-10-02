@@ -39,8 +39,14 @@ export function AppHeader() {
           className="h-7 w-7 cursor-default rounded-full bg-white object-contain"
           onClick={() => {
             const now = Date.now();
-            taps.current = [...taps.current.filter((t) => now - t < 2000), now];
-            if (taps.current.length >= 5) { taps.current = []; setGame(true); }
+            taps.current = [...taps.current.filter((t) => now - t < 2500), now];
+            window.clearTimeout(lastTap.current);
+            lastTap.current = window.setTimeout(() => {
+              const n = taps.current.length;
+              taps.current = [];
+              if (n >= 7) setAsphalt(true);
+              else if (n >= 5) setGame(true);
+            }, 600);
           }}
         />
         <Link to="/">Surry County Tax Office</Link>
