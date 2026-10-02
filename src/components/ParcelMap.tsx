@@ -63,7 +63,6 @@ export function ParcelMap({ notes, selected, onSelect }: Props) {
           attribution: "Esri · Surry County GIS",
         });
       const sat = esri("World_Imagery").addTo(map);
-      const labels = esri("Reference/World_Boundaries_and_Places");
       const structures = L.layerGroup();
       structureLayer.current = structures;
       const pinLabels = L.layerGroup();
