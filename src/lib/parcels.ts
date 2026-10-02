@@ -121,3 +121,32 @@ export function featureCenter(f: ParcelFeature): [number, number] | null {
 
 export const money = (n?: number | null) =>
   n == null ? "—" : n.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
+
+// Surry County appraisal (property record) card via gis.surryinfo.net
+export const recordCardUrl = (pin: string) =>
+  `https://gis.surryinfo.net/maps/AppraisalCard.aspx?id=${encodeURIComponent(pin)}`;
+
+// Structure address points (county Website_Map layer 1)
+const STRUCTURE_QUERY_URL = "https://gis.co.surry.nc.us/arcgis/rest/services/Website_Map/MapServer/1/query";
+export type StructureFeature = {
+  type: "Feature";
+  geometry: { type: "Point"; coordinates: [number, number] };
+  properties: { ADDRESS?: string | null; HOUSE_NO?: string | null; BNAME?: string | null; PARCELID?: string | null };
+};
+export async function structuresInBounds(w: number, s: number, e: number, n: number): Promise<StructureFeature[]> {
+  const params = new URLSearchParams({
+    where: "1=1",
+    geometry: `${w},${s},${e},${n}`,
+    geometryType: "esriGeometryEnvelope",
+    inSR: "4326",
+    outSR: "4326",
+    spatialRel: "esriSpatialRelIntersects",
+    outFields: "ADDRESS,HOUSE_NO,BNAME,PARCELID",
+    resultRecordCount: "1500",
+    f: "geojson",
+  });
+  const r = await fetch(`${STRUCTURE_QUERY_URL}?${params}`);
+  if (!r.ok) throw new Error("structures");
+  const j = await r.json();
+  return j.features ?? [];
+}

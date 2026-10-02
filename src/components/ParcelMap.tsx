@@ -4,7 +4,7 @@ import "leaflet/dist/leaflet.css";
 import { LocateFixed, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { featureCenter, parcelAtPoint, parcelsInBounds, SURRY_CENTER, type ParcelFeature } from "@/lib/parcels";
+import { featureCenter, parcelAtPoint, parcelsInBounds, structuresInBounds, SURRY_CENTER, type ParcelFeature } from "@/lib/parcels";
 import type { ParcelNote } from "@/lib/notes";
 
 const MIN_PARCEL_ZOOM = 16;
@@ -23,6 +23,7 @@ export function ParcelMap({ notes, selected, onSelect }: Props) {
   const LRef = useRef<typeof Leaflet | null>(null);
   const parcelLayer = useRef<Leaflet.GeoJSON | null>(null);
   const selectedLayer = useRef<Leaflet.GeoJSON | null>(null);
+  const structureLayer = useRef<Leaflet.LayerGroup | null>(null);
   const noteLayer = useRef<Leaflet.LayerGroup | null>(null);
   const gpsMarker = useRef<Leaflet.Marker | null>(null);
   const notedIds = useRef<Set<string>>(new Set());
@@ -42,6 +43,7 @@ export function ParcelMap({ notes, selected, onSelect }: Props) {
   useEffect(() => {
     let cancelled = false;
     let reqId = 0;
+    let sReq = 0;
     (async () => {
       const L = (await import("leaflet")).default;
       if (cancelled || !el.current) return;
@@ -57,10 +59,12 @@ export function ParcelMap({ notes, selected, onSelect }: Props) {
         });
       const sat = esri("World_Imagery").addTo(map);
       const labels = esri("Reference/World_Boundaries_and_Places");
+      const structures = L.layerGroup();
+      structureLayer.current = structures;
       L.control
         .layers(
           { Satellite: sat, Street: esri("World_Street_Map"), Topographic: esri("World_Topo_Map") },
-          { "Place labels": labels },
+          { "Structure addresses": structures, "Place labels": labels },
           { position: "topright" },
         )
         .addTo(map);
@@ -92,6 +96,37 @@ export function ParcelMap({ notes, selected, onSelect }: Props) {
           if (id === reqId) setLoading(false);
         }
       };
+      const loadStructures = async () => {
+        if (!map.hasLayer(structures)) return;
+        structures.clearLayers();
+        if (map.getZoom() < MIN_PARCEL_ZOOM) return;
+        const b = map.getBounds();
+        const id = ++sReq;
+        try {
+          const feats = await structuresInBounds(b.getWest(), b.getSouth(), b.getEast(), b.getNorth());
+          if (id !== sReq) return;
+          structures.clearLayers();
+          const showLabels = map.getZoom() >= 18;
+          for (const f of feats) {
+            const [lng, lat] = f.geometry.coordinates;
+            const m = L.circleMarker([lat, lng], {
+              radius: 4,
+              color: cssVar("--card"),
+              weight: 1.5,
+              fillColor: cssVar("--gps"),
+              fillOpacity: 1,
+              interactive: false,
+            });
+            const label = showLabels ? f.properties.ADDRESS : f.properties.HOUSE_NO;
+            if (label) m.bindTooltip(String(label), { permanent: true, direction: "top", className: "structure-label", offset: [0, -4] });
+            m.addTo(structures);
+          }
+        } catch {
+          toast.error("Couldn't load structure addresses.");
+        }
+      };
+      map.on("moveend", loadStructures);
+      map.on("overlayadd", (e: any) => e.layer === structures && loadStructures());
       map.on("moveend", load);
       map.on("click", async (e) => {
         try {

@@ -140,3 +140,14 @@
   border: 3px solid var(--card);
   box-shadow: 0 0 0 6px oklch(0.6 0.18 250 / 0.25);
 }
+
+.leaflet-tooltip.structure-label {
+  background: var(--card);
+  color: var(--foreground);
+  border: 1px solid var(--border);
+  font-family: "JetBrains Mono", monospace;
+  font-size: 10px;
+  padding: 0 4px;
+  box-shadow: none;
+}
+.leaflet-tooltip.structure-label::before { display: none; }
