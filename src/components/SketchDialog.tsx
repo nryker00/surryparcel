@@ -466,7 +466,7 @@ export function SketchDialog({
                       {sagDeg ? ` · curve ${fmt(Math.abs(sagDeg))}° ${sagDeg > 0 ? "left" : "right"}` : ""}
                     </p>
                   )}
-                  <Button className="w-full" onClick={ok} disabled={!hasPend}>OK — place line</Button>
+                  <Button variant="outline" className="w-full" onClick={undo} aria-label="Undo"><Undo2 className="h-4 w-4" /> Back</Button>
                 </>
               )}
               <Button variant="outline" className="w-full" onClick={close} disabled={cur.pts.length < 3 || isClosed(cur) || hasPend}>Close shape</Button>
