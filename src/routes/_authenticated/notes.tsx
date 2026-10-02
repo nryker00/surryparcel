@@ -1,13 +1,13 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
-import { Download, MapPin, Search, Trash2 } from "lucide-react";
+import { Download, Flag, MapPin, Search, Trash2, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { AppHeader } from "@/components/AppHeader";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import { NOTE_TAGS, notesQuery, notesToCsv, recentPhotosQuery } from "@/lib/notes";
+import { NOTE_TAGS, notesQuery, notesToCsv, recentPhotosQuery, reviewsQuery } from "@/lib/notes";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/notes")({
@@ -26,6 +26,7 @@ function NotesPage() {
   const qc = useQueryClient();
   const { data: notes = [], isLoading } = useQuery(notesQuery);
   const { data: photos = [] } = useQuery(recentPhotosQuery);
+  const { data: reviews = [] } = useQuery(reviewsQuery);
   const [q, setQ] = useState("");
   const [tag, setTag] = useState<string | null>(null);
 
@@ -44,6 +45,14 @@ function NotesPage() {
       if (error) throw error;
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: ["notes"] }),
+  });
+
+  const unreview = useMutation({
+    mutationFn: async (id: string) => {
+      const { error } = await supabase.from("parcel_reviews").delete().eq("id", id);
+      if (error) throw error;
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["reviews"] }),
   });
 
   const exportCsv = () => {
@@ -90,6 +99,30 @@ function NotesPage() {
             </button>
           ))}
         </div>
+
+        {reviews.length > 0 && (
+          <section className="mt-6">
+            <h2 className="font-mono text-xs uppercase tracking-[0.2em] text-muted-foreground">Tagged for review ({reviews.length})</h2>
+            <div className="mt-2 grid gap-2 sm:grid-cols-2">
+              {reviews.map((r) => (
+                <div key={r.id} className="flex items-start justify-between gap-2 rounded-lg border border-accent bg-card p-3">
+                  <Link to="/map" search={{ parcel: r.parcel_id }} className="group flex min-w-0 items-start gap-2">
+                    <Flag className="mt-0.5 h-4 w-4 shrink-0 text-accent" />
+                    <div className="min-w-0">
+                      <div className="truncate font-semibold group-hover:text-primary">{r.parcel_owner || "Unknown owner"}</div>
+                      <div className="truncate text-xs text-muted-foreground">
+                        {r.parcel_address || "No address"} · <span className="font-mono">PIN {r.parcel_id}</span>
+                      </div>
+                    </div>
+                  </Link>
+                  <button onClick={() => unreview.mutate(r.id)} aria-label="Remove from review" className="text-muted-foreground hover:text-destructive">
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
 
         {photos.length > 0 && (
           <section className="mt-6">
