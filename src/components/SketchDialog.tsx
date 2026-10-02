@@ -194,12 +194,10 @@ export function SketchDialog({
       r.forEach((p, i) => (i ? g.lineTo(ox + p.x * scale, oy + p.y * scale) : g.moveTo(ox + p.x * scale, oy + p.y * scale)));
       if (isClosed(s)) { g.closePath(); g.fillStyle = isLiving(s.code) ? "rgba(46,94,62,0.12)" : "rgba(196,140,40,0.12)"; g.fill(); }
       g.strokeStyle = "#1f2a1f"; g.lineWidth = 3; g.stroke();
-      // wall dims
+      // wall dims — collinear segments merged into one summed length
       g.font = "16px Arial"; g.fillStyle = "#1f2a1f"; g.textAlign = "center";
-      const segs = isClosed(s) ? r.length : r.length - 1;
-      for (let i = 0; i < segs; i++) {
-        const a = r[i]!, b = r[(i + 1) % r.length]!;
-        const L = Math.hypot(b.x - a.x, b.y - a.y);
+      for (const m of mergedSegs(r, isClosed(s))) {
+        const { a, b, len: L } = m;
         const mx = ox + ((a.x + b.x) / 2) * scale, my = oy + ((a.y + b.y) / 2) * scale;
         const nx = -(b.y - a.y) / L, ny = (b.x - a.x) / L;
         g.fillText(`${fmt(L)}'`, mx + nx * 14, my + ny * 14 + 5);
