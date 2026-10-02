@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Camera, Copy, ExternalLink, Loader2, Trash2, X } from "lucide-react";
+import { Camera, Copy, ExternalLink, ImagePlus, Loader2, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -8,12 +8,12 @@ import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
-  COUNTY_RECORD_SEARCH_URL,
   COUNTY_TAX_BILL_URL,
   featureCenter,
   mailingAddress,
   money,
   propertyAddress,
+  recordCardUrl,
   type ParcelFeature,
 } from "@/lib/parcels";
 import { NOTE_TAGS, photosQuery, type ParcelNote } from "@/lib/notes";
@@ -97,11 +97,7 @@ function InfoTab({ parcel }: { parcel: ParcelFeature }) {
       <div className="space-y-2">
         <Button
           className="w-full"
-          onClick={() => {
-            navigator.clipboard?.writeText(p.Parcel).catch(() => {});
-            toast.success("Parcel number copied — paste it into the county search.");
-            window.open(COUNTY_RECORD_SEARCH_URL, "_blank", "noopener");
-          }}
+          onClick={() => window.open(recordCardUrl(p.Parcel), "_blank", "noopener")}
         >
           <ExternalLink className="h-4 w-4" /> View property record card
         </Button>
@@ -120,9 +116,6 @@ function InfoTab({ parcel }: { parcel: ParcelFeature }) {
             <Copy className="h-3.5 w-3.5" /> Copy PIN
           </Button>
         </div>
-        <p className="text-xs text-muted-foreground">
-          The county record card opens in a new tab; the parcel number is copied so you can paste it into the search.
-        </p>
       </div>
     </div>
   );
@@ -227,6 +220,7 @@ function NotesTab({ parcel, notes }: { parcel: ParcelFeature; notes: ParcelNote[
 function PhotosTab({ parcelId }: { parcelId: string }) {
   const qc = useQueryClient();
   const input = useRef<HTMLInputElement>(null);
+  const camera = useRef<HTMLInputElement>(null);
   const { data: photos = [], isLoading } = useQuery(photosQuery(parcelId));
   const [uploading, setUploading] = useState(false);
   const [viewing, setViewing] = useState<string | null>(null);
@@ -252,6 +246,7 @@ function PhotosTab({ parcelId }: { parcelId: string }) {
     } finally {
       setUploading(false);
       if (input.current) input.current.value = "";
+      if (camera.current) camera.current.value = "";
     }
   };
 
@@ -264,9 +259,15 @@ function PhotosTab({ parcelId }: { parcelId: string }) {
   return (
     <div className="space-y-3 pt-2">
       <input ref={input} type="file" accept="image/*" multiple className="hidden" onChange={(e) => upload(e.target.files)} />
-      <Button className="w-full" variant="outline" onClick={() => input.current?.click()} disabled={uploading}>
-        {uploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Camera className="h-4 w-4" />} Add photos
-      </Button>
+      <input ref={camera} type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => upload(e.target.files)} />
+      <div className="grid grid-cols-2 gap-2">
+        <Button onClick={() => camera.current?.click()} disabled={uploading}>
+          {uploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Camera className="h-4 w-4" />} Take photo
+        </Button>
+        <Button variant="outline" onClick={() => input.current?.click()} disabled={uploading}>
+          <ImagePlus className="h-4 w-4" /> Upload
+        </Button>
+      </div>
       {isLoading && <p className="text-sm text-muted-foreground">Loading photos…</p>}
       {!isLoading && photos.length === 0 && <p className="text-sm text-muted-foreground">No photos yet.</p>}
       <div className="grid grid-cols-2 gap-2">
