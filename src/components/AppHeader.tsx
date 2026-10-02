@@ -2,6 +2,7 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { LogOut, Map as MapIcon, NotebookPen } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
+import { SyncStatus } from "@/components/SyncStatus";
 
 export function AppHeader() {
   const navigate = useNavigate();
@@ -14,6 +15,7 @@ export function AppHeader() {
         <span className="hidden sm:inline">Surry Parcel Notes</span>
       </Link>
       <nav className="flex items-center gap-1">
+        <SyncStatus />
         <Link to="/map" className={tab} activeProps={{ className: "bg-ink-foreground/15 !text-ink-foreground" }}>
           <MapIcon className="h-4 w-4" /> Map
         </Link>
