@@ -14,6 +14,7 @@ import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as AuthenticatedMapRouteImport } from './routes/_authenticated/map'
 import { Route as AuthenticatedNotesRouteImport } from './routes/_authenticated/notes'
+import { Route as ApiPublicCountyGisRouteImport } from './routes/api/public/county-gis'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -39,18 +40,25 @@ const AuthenticatedNotesRoute = AuthenticatedNotesRouteImport.update({
   path: '/notes',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const ApiPublicCountyGisRoute = ApiPublicCountyGisRouteImport.update({
+  id: '/api/public/county-gis',
+  path: '/api/public/county-gis',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
   '/map': typeof AuthenticatedMapRoute
   '/notes': typeof AuthenticatedNotesRoute
+  '/api/public/county-gis': typeof ApiPublicCountyGisRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
   '/map': typeof AuthenticatedMapRoute
   '/notes': typeof AuthenticatedNotesRoute
+  '/api/public/county-gis': typeof ApiPublicCountyGisRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -59,12 +67,13 @@ export interface FileRoutesById {
   '/auth': typeof AuthRoute
   '/_authenticated/map': typeof AuthenticatedMapRoute
   '/_authenticated/notes': typeof AuthenticatedNotesRoute
+  '/api/public/county-gis': typeof ApiPublicCountyGisRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/auth' | '/map' | '/notes'
+  fullPaths: '/' | '/auth' | '/map' | '/notes' | '/api/public/county-gis'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/auth' | '/map' | '/notes'
+  to: '/' | '/auth' | '/map' | '/notes' | '/api/public/county-gis'
   id:
     | '__root__'
     | '/'
@@ -72,12 +81,14 @@ export interface FileRouteTypes {
     | '/auth'
     | '/_authenticated/map'
     | '/_authenticated/notes'
+    | '/api/public/county-gis'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
   AuthRoute: typeof AuthRoute
+  ApiPublicCountyGisRoute: typeof ApiPublicCountyGisRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -117,6 +128,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedNotesRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/api/public/county-gis': {
+      id: '/api/public/county-gis'
+      path: '/api/public/county-gis'
+      fullPath: '/api/public/county-gis'
+      preLoaderRoute: typeof ApiPublicCountyGisRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -137,6 +155,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
   AuthRoute: AuthRoute,
+  ApiPublicCountyGisRoute: ApiPublicCountyGisRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

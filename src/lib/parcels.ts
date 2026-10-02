@@ -37,11 +37,22 @@ export type ParcelFeature = {
   properties: ParcelProps;
 };
 
+// Try the county server directly; if the browser can't reach it, relay through our own server.
+export async function countyFetch(directUrl: string, layer: "parcels" | "structures", qs: string): Promise<Response> {
+  try {
+    const r = await fetch(`${directUrl}?${qs}`);
+    if (r.ok) return r;
+  } catch {
+    // fall through to relay
+  }
+  return fetch(`/api/public/county-gis?layer=${layer}&${qs}`);
+}
+
 type FC = { type: "FeatureCollection"; features: ParcelFeature[] };
 
 async function query(params: Record<string, string>): Promise<ParcelFeature[]> {
   const sp = new URLSearchParams({ outSR: "4326", f: "geojson", ...params });
-  const res = await fetch(`${PARCEL_QUERY_URL}?${sp.toString()}`);
+  const res = await countyFetch(PARCEL_QUERY_URL, "parcels", sp.toString());
   if (!res.ok) throw new Error(`County GIS request failed (${res.status})`);
   const json = (await res.json()) as FC & { error?: { message: string } };
   if (json.error) throw new Error(json.error.message);
@@ -145,7 +156,7 @@ export async function structuresInBounds(w: number, s: number, e: number, n: num
     resultRecordCount: "1500",
     f: "geojson",
   });
-  const r = await fetch(`${STRUCTURE_QUERY_URL}?${params}`);
+  const r = await countyFetch(STRUCTURE_QUERY_URL, "structures", params.toString());
   if (!r.ok) throw new Error("structures");
   const j = await r.json();
   return j.features ?? [];
