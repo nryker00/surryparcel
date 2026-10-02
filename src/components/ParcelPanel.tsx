@@ -13,6 +13,7 @@ import {
   mailingAddress,
   money,
   propertyAddress,
+  recordCardUrl,
   type ParcelFeature,
 } from "@/lib/parcels";
 import { RecordCardViewer } from "@/components/RecordCardViewer";
