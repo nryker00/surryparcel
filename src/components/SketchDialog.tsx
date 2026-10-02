@@ -96,6 +96,15 @@ const arcPts = (a: Pt, b: Pt, sag: number): Pt[] => {
   out.push(end);
   return out;
 };
+
+/** Bulge in feet for a chord and a curve angle in degrees (positive = left). */
+const sagFt = (chord: number, deg: number) => {
+  const a = Math.abs(deg);
+  if (a < 0.01 || chord < 0.01 || a >= 180) return 0;
+  const r = chord / (2 * Math.sin((a * Math.PI) / 360));
+  return Math.sign(deg) * r * (1 - Math.cos((a * Math.PI) / 360));
+};
+
 const isLiving = (code: string) => SUBAREA_CODES.find((c) => c.code === code)?.living ?? false;
 
 /** Merge consecutive collinear segments into one run — a straight wall drawn in
@@ -145,12 +154,12 @@ export function SketchDialog({
   const [moveMode, setMoveMode] = useState(false);
   const [saving, setSaving] = useState(false);
   const [pend, setPend] = useState<Pt>({ x: 0, y: 0 }); // offset of the line being placed
-  const [sag, setSag] = useState(0); // curve bulge in feet
+  const [sagDeg, setSagDeg] = useState(0); // curve angle in degrees
   const cur = sections[active]!;
   const hasPend = Math.hypot(pend.x, pend.y) > 0.001;
   const lastPt = cur.pts[cur.pts.length - 1]!;
   const pendEnd = { x: lastPt.x + pend.x, y: lastPt.y + pend.y };
-  const clearPend = () => { setPend({ x: 0, y: 0 }); setSag(0); };
+  const clearPend = () => { setPend({ x: 0, y: 0 }); setSagDeg(0); };
 
   const update = (fn: (s: Section) => Section) =>
     setSections((all) => all.map((s, i) => (i === active ? fn(s) : s)));
@@ -170,22 +179,20 @@ export function SketchDialog({
     setLen("");
   };
   const bend = (dir: number) => {
-    const d = parseFloat(len);
-    setSag((v) => v + dir * (d && d > 0 ? d : 1));
-    setLen("");
+    setSagDeg((v) => Math.max(-175, Math.min(175, v + dir * 5)));
   };
   const ok = () => {
     if (!hasPend) return;
     update((s) => {
       if (isClosed(s)) return s;
       const last = s.pts[s.pts.length - 1]!;
-      return { ...s, pts: [...s.pts, ...arcPts(last, { x: last.x + pend.x, y: last.y + pend.y }, sag)] };
+      return { ...s, pts: [...s.pts, ...arcPts(last, { x: last.x + pend.x, y: last.y + pend.y }, sagFt(Math.hypot(pend.x, pend.y), sagDeg))] };
     });
     clearPend();
   };
   const close = () => update((s) => (s.pts.length >= 3 && !isClosed(s) ? { ...s, pts: [...s.pts, s.pts[0]!] } : s));
   const undo = () => {
-    if (hasPend || sag) return clearPend();
+    if (hasPend || sagDeg) return clearPend();
     update((s) => {
       if (s.pts.length <= 1) return s;
       let n = s.pts.length - 1;
@@ -320,7 +327,7 @@ export function SketchDialog({
                 );
               })}
               {hasPend && (
-                <path d={[lastPt, ...arcPts(lastPt, pendEnd, sag)].map((p, j) => `${j ? "L" : "M"}${p.x} ${p.y}`).join(" ")}
+                <path d={[lastPt, ...arcPts(lastPt, pendEnd, sagFt(Math.hypot(pend.x, pend.y), sagDeg))].map((p, j) => `${j ? "L" : "M"}${p.x} ${p.y}`).join(" ")}
                   fill="none" stroke="var(--accent)" strokeWidth={fs * 0.18} strokeDasharray={`${fs * 0.5} ${fs * 0.3}`} />
               )}
             </svg>
@@ -380,7 +387,7 @@ export function SketchDialog({
                   {hasPend && (
                     <p className="font-mono text-xs text-muted-foreground">
                       {fmt(Math.hypot(pend.x, pend.y))}' at {fmt(((Math.atan2(-pend.y, pend.x) * 180) / Math.PI + 360) % 360)}°
-                      {sag ? ` · curve ${fmt(Math.abs(sag))}' ${sag > 0 ? "left" : "right"}` : ""}
+                      {sagDeg ? ` · curve ${fmt(Math.abs(sagDeg))}° ${sagDeg > 0 ? "left" : "right"}` : ""}
                     </p>
                   )}
                   <Button className="w-full" onClick={ok} disabled={!hasPend}>OK — place line</Button>
