@@ -75,3 +75,17 @@ export function notesToCsv(notes: ParcelNote[]) {
   );
   return [head.map(cell).join(","), ...rows].join("\n");
 }
+
+export type ParcelReview = { id: string; parcel_id: string; parcel_owner: string | null; parcel_address: string | null; created_at: string };
+
+export const reviewsQuery = queryOptions({
+  queryKey: ["reviews"],
+  queryFn: async (): Promise<ParcelReview[]> => {
+    const { data, error } = await supabase
+      .from("parcel_reviews")
+      .select("*")
+      .order("created_at", { ascending: false });
+    if (error) throw error;
+    return data as ParcelReview[];
+  },
+});

@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Camera, Copy, ExternalLink, ImagePlus, Loader2, Trash2, X } from "lucide-react";
+import { Camera, Copy, ExternalLink, Flag, ImagePlus, Loader2, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -16,7 +16,7 @@ import {
   type ParcelFeature,
 } from "@/lib/parcels";
 import { RecordCardViewer } from "@/components/RecordCardViewer";
-import { NOTE_TAGS, photosQuery, type ParcelNote } from "@/lib/notes";
+import { NOTE_TAGS, photosQuery, reviewsQuery, type ParcelNote } from "@/lib/notes";
 import { cn } from "@/lib/utils";
 
 export function ParcelPanel({
@@ -69,11 +69,49 @@ function Row({ k, v, mono }: { k: string; v: React.ReactNode; mono?: boolean }) 
   );
 }
 
+function ReviewToggle({ parcel }: { parcel: ParcelFeature }) {
+  const p = parcel.properties;
+  const qc = useQueryClient();
+  const { data: reviews = [] } = useQuery(reviewsQuery);
+  const existing = reviews.find((r) => r.parcel_id === p.Parcel);
+  const toggle = useMutation({
+    mutationFn: async () => {
+      if (existing) {
+        const { error } = await supabase.from("parcel_reviews").delete().eq("id", existing.id);
+        if (error) throw error;
+      } else {
+        const { error } = await supabase.from("parcel_reviews").insert({
+          parcel_id: p.Parcel,
+          parcel_owner: p.Name1 ?? null,
+          parcel_address: propertyAddress(p) || null,
+        });
+        if (error) throw error;
+      }
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["reviews"] });
+      toast.success(existing ? "Removed from review list" : "Tagged for review");
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+  return (
+    <Button
+      variant={existing ? "default" : "outline"}
+      className={cn("w-full", existing && "bg-accent text-accent-foreground hover:bg-accent/90")}
+      onClick={() => toggle.mutate()}
+      disabled={toggle.isPending}
+    >
+      <Flag className="h-4 w-4" /> {existing ? "Tagged for review — tap to remove" : "Tag for review"}
+    </Button>
+  );
+}
+
 function InfoTab({ parcel }: { parcel: ParcelFeature }) {
   const p = parcel.properties;
   const [cardOpen, setCardOpen] = useState(false);
   return (
     <div className="space-y-5 pt-2">
+      <ReviewToggle parcel={parcel} />
       <section>
         <h3 className="mb-1 font-mono text-[11px] uppercase tracking-widest text-muted-foreground">Ownership</h3>
         <Row k="Owner" v={p.Name1} />
