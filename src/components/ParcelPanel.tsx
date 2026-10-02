@@ -13,9 +13,9 @@ import {
   mailingAddress,
   money,
   propertyAddress,
-  recordCardUrl,
   type ParcelFeature,
 } from "@/lib/parcels";
+import { RecordCardViewer } from "@/components/RecordCardViewer";
 import { NOTE_TAGS, photosQuery, type ParcelNote } from "@/lib/notes";
 import { cn } from "@/lib/utils";
 
