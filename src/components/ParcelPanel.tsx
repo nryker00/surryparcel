@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Camera, Copy, ExternalLink, Flag, ImagePlus, Loader2, Trash2, X } from "lucide-react";
+import { Camera, Copy, PencilRuler, ExternalLink, Flag, ImagePlus, Loader2, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -16,6 +16,7 @@ import {
   recordCardUrl,
   type ParcelFeature,
 } from "@/lib/parcels";
+import { SketchDialog } from "@/components/SketchDialog";
 import { RecordCardViewer } from "@/components/RecordCardViewer";
 import { NOTE_TAGS, photosQuery, reviewsQuery, type ParcelNote } from "@/lib/notes";
 import { cn } from "@/lib/utils";
@@ -284,7 +285,8 @@ function PhotosTab({ parcelId }: { parcelId: string }) {
   const [uploading, setUploading] = useState(false);
   const [viewing, setViewing] = useState<string | null>(null);
 
-  const upload = async (files: FileList | null) => {
+  const [sketching, setSketching] = useState(false);
+  const upload = async (files: FileList | File[] | null) => {
     if (!files?.length) return;
     setUploading(true);
     const list = Array.from(files);
@@ -337,7 +339,11 @@ function PhotosTab({ parcelId }: { parcelId: string }) {
         <Button variant="outline" onClick={() => input.current?.click()} disabled={uploading}>
           <ImagePlus className="h-4 w-4" /> Upload
         </Button>
+        <Button variant="outline" className="col-span-2" onClick={() => setSketching(true)} disabled={uploading}>
+          <PencilRuler className="h-4 w-4" /> Draw area sketch
+        </Button>
       </div>
+      <SketchDialog open={sketching} onOpenChange={setSketching} parcelId={parcelId} onSave={(f) => upload([f])} />
       {isLoading && <p className="text-sm text-muted-foreground">Loading photos…</p>}
       {!isLoading && photos.length === 0 && <p className="text-sm text-muted-foreground">No photos yet.</p>}
       <div className="grid grid-cols-2 gap-2">
