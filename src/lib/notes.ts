@@ -22,6 +22,7 @@ export const notesQuery = queryOptions({
     const { data, error } = await supabase
       .from("parcel_notes")
       .select("*")
+      .gte("created_at", retentionCutoff())
       .order("created_at", { ascending: false });
     if (error) throw error;
     return data as ParcelNote[];
@@ -37,6 +38,7 @@ export const photosQuery = (parcelId: string) =>
       const { data, error } = await supabase
         .from("parcel_photos")
         .select("*")
+        .gte("created_at", retentionCutoff())
         .eq("parcel_id", parcelId)
         .order("created_at", { ascending: false });
       if (error) throw error;
@@ -54,6 +56,7 @@ export const recentPhotosQuery = queryOptions({
     const { data, error } = await supabase
       .from("parcel_photos")
       .select("*")
+      .gte("created_at", retentionCutoff())
       .order("created_at", { ascending: false })
       .limit(24);
     if (error) throw error;
@@ -84,8 +87,15 @@ export const reviewsQuery = queryOptions({
     const { data, error } = await supabase
       .from("parcel_reviews")
       .select("*")
+      .gte("created_at", retentionCutoff())
       .order("created_at", { ascending: false });
     if (error) throw error;
     return data as ParcelReview[];
   },
 });
+
+/** Notes, photos and review tags are kept for 72 hours, then removed. */
+export const RETENTION_HOURS = 72;
+export function retentionCutoff() {
+  return new Date(Date.now() - RETENTION_HOURS * 3600_000).toISOString();
+}
