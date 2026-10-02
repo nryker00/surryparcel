@@ -83,7 +83,7 @@ export function ParcelMap({ notes, selected, onSelect }: Props) {
       L.control
         .layers(
           { Satellite: sat, Street: esri("World_Street_Map"), Topographic: esri("World_Topo_Map") },
-          { "Parcel numbers": pinLabels, "Structure addresses": structures, "Place labels": labels },
+          { "Parcel numbers": pinLabels, "Structure addresses": structures },
           { position: "topright" },
         )
         .addTo(map);
