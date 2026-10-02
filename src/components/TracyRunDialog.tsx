@@ -141,7 +141,7 @@ export function TracyRunDialog({ open, onOpenChange }: { open: boolean; onOpenCh
             if (!h.counted && h.x + h.w < 40) {
               h.counted = true;
               jumped++;
-              if (jumped % 10 === 0) bubble = { text: TAX_QUOTES[Math.floor(Math.random() * TAX_QUOTES.length)], until: tick + 170 };
+              if (jumped % 10 === 0) bubble = { text: TAX_QUOTES[Math.floor(Math.random() * TAX_QUOTES.length)]!, until: tick + 170 };
             }
           }
           if (--nextGap <= 0) {
