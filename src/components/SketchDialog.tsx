@@ -44,7 +44,7 @@ export const SUBAREA_CODES: { code: string; label: string; living: boolean }[] =
   { code: "WDD", label: "Wood deck", living: false },
 ];
 
-type Pt = { x: number; y: number };
+type Pt = { x: number; y: number; c?: boolean }; // c = intermediate point on a curve
 type Section = { code: string; start: Pt; pts: Pt[] }; // pts includes start as first point
 
 const area = (pts: Pt[]) => {
@@ -71,6 +71,31 @@ const isClosed = (s: Section) => {
 };
 const ring = (s: Section) => (isClosed(s) ? s.pts.slice(0, -1) : s.pts);
 const fmt = (n: number) => (Math.round(n * 10) / 10).toLocaleString();
+/** Points along a circular arc from a to b bulging `sag` ft to the left (negative = right).
+ *  Returns intermediate points (flagged c) plus the end point. */
+const arcPts = (a: Pt, b: Pt, sag: number): Pt[] => {
+  const end = { x: b.x, y: b.y };
+  const cx = b.x - a.x, cy = b.y - a.y, c = Math.hypot(cx, cy);
+  if (Math.abs(sag) < 0.01 || c < 0.01) return [end];
+  const nx = cy / c, ny = -cx / c; // left of travel on screen (y down)
+  const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+  const r = (c * c / 4 + sag * sag) / (2 * Math.abs(sag));
+  const k = sag - Math.sign(sag) * r;
+  const ox = mx + nx * k, oy = my + ny * k;
+  const px = mx + nx * sag, py = my + ny * sag;
+  const ang = (x: number, y: number) => Math.atan2(y - oy, x - ox);
+  const a0 = ang(a.x, a.y), TAU = Math.PI * 2;
+  const mod = (v: number) => ((v % TAU) + TAU) % TAU;
+  const t1 = mod(ang(px, py) - a0), t2 = mod(ang(b.x, b.y) - a0);
+  const sweep = t1 < t2 ? t2 : t2 - TAU;
+  const N = 16, out: Pt[] = [];
+  for (let i = 1; i < N; i++) {
+    const t = a0 + (sweep * i) / N;
+    out.push({ x: ox + r * Math.cos(t), y: oy + r * Math.sin(t), c: true });
+  }
+  out.push(end);
+  return out;
+};
 const isLiving = (code: string) => SUBAREA_CODES.find((c) => c.code === code)?.living ?? false;
 
 /** Merge consecutive collinear segments into one run — a straight wall drawn in
@@ -89,11 +114,11 @@ const mergedSegs = (pts: Pt[], closed: boolean): { a: Pt; b: Pt; len: number }[]
     const d0 = dir(0)!;
     for (let i = 1; i < n; i++) {
       const d = dir(i);
-      if (d && d0 && (Math.abs(d.ux - d0.ux) > 1e-4 || Math.abs(d.uy - d0.uy) > 1e-4)) { start = i; break; }
+      if (d && d0 && !pts[i]!.c && (Math.abs(d.ux - d0.ux) > 1e-4 || Math.abs(d.uy - d0.uy) > 1e-4)) { start = i; break; }
     }
   }
   const ordered = [...pts.slice(start), ...pts.slice(0, start)];
-  const segs: { a: Pt; b: Pt; len: number; ux: number; uy: number }[] = [];
+  const segs: { a: Pt; b: Pt; len: number; ux: number; uy: number; arc?: boolean }[] = [];
   for (let i = 0; i < ordered.length; i++) {
     const a = ordered[i]!;
     const b = closed ? ordered[(i + 1) % ordered.length]! : ordered[i + 1];
@@ -102,7 +127,9 @@ const mergedSegs = (pts: Pt[], closed: boolean): { a: Pt; b: Pt; len: number }[]
     if (L < 0.001) continue;
     const ux = (b.x - a.x) / L, uy = (b.y - a.y) / L;
     const prev = segs[segs.length - 1]!;
-    if (prev && Math.abs(prev.ux - ux) < 1e-4 && Math.abs(prev.uy - uy) < 1e-4) {
+    if (prev && (prev.b.c || a.c)) {
+      prev.b = b; prev.len += L; prev.arc = true; prev.ux = ux; prev.uy = uy;
+    } else if (prev && !prev.arc && Math.abs(prev.ux - ux) < 1e-4 && Math.abs(prev.uy - uy) < 1e-4) {
       prev.b = b; prev.len += L;
     } else segs.push({ a, b, len: L, ux, uy });
   }
@@ -117,7 +144,13 @@ export function SketchDialog({
   const [len, setLen] = useState("");
   const [moveMode, setMoveMode] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [pend, setPend] = useState<Pt>({ x: 0, y: 0 }); // offset of the line being placed
+  const [sag, setSag] = useState(0); // curve bulge in feet
   const cur = sections[active]!;
+  const hasPend = Math.hypot(pend.x, pend.y) > 0.001;
+  const lastPt = cur.pts[cur.pts.length - 1]!;
+  const pendEnd = { x: lastPt.x + pend.x, y: lastPt.y + pend.y };
+  const clearPend = () => { setPend({ x: 0, y: 0 }); setSag(0); };
 
   const update = (fn: (s: Section) => Section) =>
     setSections((all) => all.map((s, i) => (i === active ? fn(s) : s)));
@@ -131,28 +164,49 @@ export function SketchDialog({
         const p = { x: s.start.x + dx * dist, y: s.start.y + dy * dist };
         return { ...s, start: p, pts: [p] };
       }
-      if (isClosed(s)) return s;
-      const last = s.pts[s.pts.length - 1]!;
-      return { ...s, pts: [...s.pts, { x: last.x + dx * dist, y: last.y + dy * dist }] };
+      return s;
     });
+    if (!moveMode && !isClosed(cur)) setPend((p) => ({ x: p.x + dx * dist, y: p.y + dy * dist }));
     setLen("");
   };
+  const bend = (dir: number) => {
+    const d = parseFloat(len);
+    setSag((v) => v + dir * (d && d > 0 ? d : 1));
+    setLen("");
+  };
+  const ok = () => {
+    if (!hasPend) return;
+    update((s) => {
+      if (isClosed(s)) return s;
+      const last = s.pts[s.pts.length - 1]!;
+      return { ...s, pts: [...s.pts, ...arcPts(last, { x: last.x + pend.x, y: last.y + pend.y }, sag)] };
+    });
+    clearPend();
+  };
   const close = () => update((s) => (s.pts.length >= 3 && !isClosed(s) ? { ...s, pts: [...s.pts, s.pts[0]!] } : s));
-  const undo = () => update((s) => (s.pts.length > 1 ? { ...s, pts: s.pts.slice(0, -1) } : s));
+  const undo = () => {
+    if (hasPend || sag) return clearPend();
+    update((s) => {
+      if (s.pts.length <= 1) return s;
+      let n = s.pts.length - 1;
+      while (n > 1 && s.pts[n - 1]!.c) n--; // drop a whole curve at once
+      return { ...s, pts: s.pts.slice(0, n) };
+    });
+  };
   const addSection = () => {
     const anchor = sections[active]!.pts[0]!;
     setSections((all) => [...all, { code: "FOP", start: anchor, pts: [anchor] }]);
     setActive(sections.length);
-    setMoveMode(true);
+    setMoveMode(true); clearPend();
   };
   const removeSection = (i: number) => {
     if (sections.length === 1) return;
     setSections((all) => all.filter((_, j) => j !== i));
-    setActive(0);
+    setActive(0); clearPend();
   };
   const reset = () => {
     setSections([{ code: "BAS", start: { x: 0, y: 0 }, pts: [{ x: 0, y: 0 }] }]);
-    setActive(0); setLen(""); setMoveMode(false);
+    setActive(0); setLen(""); setMoveMode(false); clearPend();
   };
 
   const totals = useMemo(() => {
@@ -167,7 +221,7 @@ export function SketchDialog({
   }, [sections]);
 
   // Bounds for drawing
-  const all = sections.flatMap((s) => s.pts);
+  const all = [...sections.flatMap((s) => s.pts), ...(hasPend ? [pendEnd] : [])];
   const minX = Math.min(...all.map((p) => p.x), 0), maxX = Math.max(...all.map((p) => p.x), 10);
   const minY = Math.min(...all.map((p) => p.y), 0), maxY = Math.max(...all.map((p) => p.y), 10);
 
@@ -230,7 +284,12 @@ export function SketchDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[95vh] max-w-3xl overflow-y-auto">
+      <DialogContent className="max-h-[95vh] max-w-3xl overflow-y-auto" onKeyDown={(e) => {
+        const k: Record<string, [number, number]> = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] };
+        if ((e.target as HTMLElement).closest("[role=listbox],[role=combobox]")) return;
+        if (k[e.key]) { e.preventDefault(); step(...k[e.key]!); }
+        else if (e.key === "Enter") { e.preventDefault(); ok(); }
+      }}>
         <DialogHeader><DialogTitle>Area sketch — <span className="font-mono">{parcelId}</span></DialogTitle></DialogHeader>
         <div className="grid gap-4 md:grid-cols-[1fr_260px]">
           <div className="aspect-square w-full rounded-md border bg-card">
@@ -260,6 +319,10 @@ export function SketchDialog({
                   </g>
                 );
               })}
+              {hasPend && (
+                <path d={[lastPt, ...arcPts(lastPt, pendEnd, sag)].map((p, j) => `${j ? "L" : "M"}${p.x} ${p.y}`).join(" ")}
+                  fill="none" stroke="var(--accent)" strokeWidth={fs * 0.18} strokeDasharray={`${fs * 0.5} ${fs * 0.3}`} />
+              )}
             </svg>
           </div>
 
@@ -308,7 +371,22 @@ export function SketchDialog({
                 <Button variant="secondary" onClick={() => step(0, 1)} aria-label="Down"><ArrowDown className="h-4 w-4" /></Button>
                 <span />
               </div>
-              <Button variant="outline" className="w-full" onClick={close} disabled={cur.pts.length < 3 || isClosed(cur)}>Close shape</Button>
+              {!moveMode && !isClosed(cur) && (
+                <>
+                  <div className="grid grid-cols-2 gap-1">
+                    <Button size="sm" variant="outline" onClick={() => bend(1)} disabled={!hasPend}><Undo2 className="h-4 w-4" /> Curve left</Button>
+                    <Button size="sm" variant="outline" onClick={() => bend(-1)} disabled={!hasPend}>Curve right <Undo2 className="h-4 w-4 -scale-x-100" /></Button>
+                  </div>
+                  {hasPend && (
+                    <p className="font-mono text-xs text-muted-foreground">
+                      {fmt(Math.hypot(pend.x, pend.y))}' at {fmt(((Math.atan2(-pend.y, pend.x) * 180) / Math.PI + 360) % 360)}°
+                      {sag ? ` · curve ${fmt(Math.abs(sag))}' ${sag > 0 ? "left" : "right"}` : ""}
+                    </p>
+                  )}
+                  <Button className="w-full" onClick={ok} disabled={!hasPend}>OK — place line</Button>
+                </>
+              )}
+              <Button variant="outline" className="w-full" onClick={close} disabled={cur.pts.length < 3 || isClosed(cur) || hasPend}>Close shape</Button>
               {!isClosed(cur) && cur.pts.length > 1 && (
                 <p className="text-xs text-muted-foreground">Perimeter so far: {fmt(perim(cur.pts, false))}'</p>
               )}
