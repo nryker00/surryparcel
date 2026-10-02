@@ -48,6 +48,23 @@ export const photosQuery = (parcelId: string) =>
     },
   });
 
+export const recentPhotosQuery = queryOptions({
+  queryKey: ["photos", "recent"],
+  queryFn: async (): Promise<ParcelPhoto[]> => {
+    const { data, error } = await supabase
+      .from("parcel_photos")
+      .select("*")
+      .order("created_at", { ascending: false })
+      .limit(24);
+    if (error) throw error;
+    if (!data.length) return [];
+    const { data: signed } = await supabase.storage
+      .from("parcel-photos")
+      .createSignedUrls(data.map((d) => d.storage_path), 3600);
+    return data.map((d, i) => ({ ...d, url: signed?.[i]?.signedUrl }));
+  },
+});
+
 export function notesToCsv(notes: ParcelNote[]) {
   const cell = (v: unknown) => `"${String(v ?? "").replace(/"/g, '""')}"`;
   const head = ["Parcel", "Owner", "Address", "Tags", "Note", "Latitude", "Longitude", "Created", "Updated"];

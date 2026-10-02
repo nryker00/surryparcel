@@ -61,13 +61,29 @@ export function ParcelMap({ notes, selected, onSelect }: Props) {
       const labels = esri("Reference/World_Boundaries_and_Places");
       const structures = L.layerGroup();
       structureLayer.current = structures;
+      const pinLabels = L.layerGroup();
+      let lastFeats: ParcelFeature[] = [];
+      const drawPins = () => {
+        pinLabels.clearLayers();
+        if (!map.hasLayer(pinLabels)) return;
+        for (const f of lastFeats) {
+          const pin = (f.properties as any)?.Parcel;
+          const c = featureCenter(f);
+          if (!pin || !c) continue;
+          L.marker(c as any, {
+            interactive: false,
+            icon: L.divIcon({ className: "parcel-pin-label", html: `<span>${String(pin)}</span>`, iconSize: [0, 0] }),
+          }).addTo(pinLabels);
+        }
+      };
       L.control
         .layers(
           { Satellite: sat, Street: esri("World_Street_Map"), Topographic: esri("World_Topo_Map") },
-          { "Structure addresses": structures, "Place labels": labels },
+          { "Parcel numbers": pinLabels, "Structure addresses": structures, "Place labels": labels },
           { position: "topright" },
         )
         .addTo(map);
+      map.on("overlayadd", (e: any) => e.layer === pinLabels && drawPins());
 
       parcelLayer.current = L.geoJSON(undefined, {
         interactive: false,
@@ -80,6 +96,8 @@ export function ParcelMap({ notes, selected, onSelect }: Props) {
         setZoomHint(z < MIN_PARCEL_ZOOM);
         if (z < MIN_PARCEL_ZOOM) {
           parcelLayer.current?.clearLayers();
+          lastFeats = [];
+          pinLabels.clearLayers();
           return;
         }
         const b = map.getBounds();
@@ -90,6 +108,8 @@ export function ParcelMap({ notes, selected, onSelect }: Props) {
           if (id !== reqId) return;
           parcelLayer.current?.clearLayers();
           parcelLayer.current?.addData({ type: "FeatureCollection", features: feats } as any);
+          lastFeats = feats;
+          drawPins();
         } catch {
           toast.error("Couldn't load parcels from the county right now.");
         } finally {
