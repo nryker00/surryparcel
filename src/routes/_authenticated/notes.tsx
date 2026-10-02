@@ -1,13 +1,13 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
-import { Download, MapPin, Search, Trash2 } from "lucide-react";
+import { Download, Flag, MapPin, Search, Trash2, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { AppHeader } from "@/components/AppHeader";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import { NOTE_TAGS, notesQuery, notesToCsv, recentPhotosQuery } from "@/lib/notes";
+import { NOTE_TAGS, notesQuery, notesToCsv, recentPhotosQuery, reviewsQuery } from "@/lib/notes";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/notes")({
