@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type * as Leaflet from "leaflet";
 import "leaflet/dist/leaflet.css";
-import { LocateFixed, Loader2 } from "lucide-react";
+import { LocateFixed, Loader2, Ruler, Undo2, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { featureCenter, parcelAtPoint, parcelsInBounds, structuresInBounds, SURRY_CENTER, type ParcelFeature } from "@/lib/parcels";
@@ -33,6 +33,11 @@ export function ParcelMap({ notes, selected, onSelect }: Props) {
   const [zoomHint, setZoomHint] = useState(false);
   const [loading, setLoading] = useState(false);
   const [locating, setLocating] = useState(false);
+  const [measure, setMeasure] = useState<"off" | "distance" | "area">("off");
+  const [pts, setPts] = useState<[number, number][]>([]);
+  const measureRef = useRef(measure);
+  measureRef.current = measure;
+  const measureLayer = useRef<Leaflet.LayerGroup | null>(null);
 
   const styleParcel = (id: string) =>
     notedIds.current.has(id)
@@ -148,7 +153,12 @@ export function ParcelMap({ notes, selected, onSelect }: Props) {
       map.on("moveend", loadStructures);
       map.on("overlayadd", (e: any) => e.layer === structures && loadStructures());
       map.on("moveend", load);
+      measureLayer.current = L.layerGroup().addTo(map);
       map.on("click", async (e) => {
+        if (measureRef.current !== "off") {
+          setPts((p) => [...p, [e.latlng.lat, e.latlng.lng]]);
+          return;
+        }
         try {
           const f = await parcelAtPoint(e.latlng.lat, e.latlng.lng);
           onSelectRef.current(f);
@@ -210,6 +220,26 @@ export function ParcelMap({ notes, selected, onSelect }: Props) {
     }
   }, [selected, ready]);
 
+  // Draw measurement
+  useEffect(() => {
+    const L = LRef.current;
+    const g = measureLayer.current;
+    if (!ready || !L || !g) return;
+    g.clearLayers();
+    if (measure === "off") return;
+    const color = cssVar("--accent");
+    if (measure === "area" && pts.length >= 3) L.polygon(pts, { color, weight: 3, fillOpacity: 0.2, interactive: false }).addTo(g);
+    else if (pts.length >= 2) L.polyline(pts, { color, weight: 3, dashArray: "6 6", interactive: false }).addTo(g);
+    pts.forEach((p) => L.circleMarker(p, { radius: 5, color: cssVar("--card"), weight: 2, fillColor: color, fillOpacity: 1, interactive: false }).addTo(g));
+  }, [pts, measure, ready]);
+
+  const map0 = mapRef.current;
+  let lengthFt = 0;
+  if (map0) for (let i = 1; i < pts.length; i++) lengthFt += map0.distance(pts[i - 1]!, pts[i]!) * 3.28084;
+  const closeFt = map0 && measure === "area" && pts.length >= 3 ? map0.distance(pts[pts.length - 1]!, pts[0]!) * 3.28084 : 0;
+  const areaSqFt = measure === "area" && pts.length >= 3 ? polygonAreaM2(pts) * 10.7639 : 0;
+  const fmtFt = (ft: number) => (ft >= 5280 ? `${(ft / 5280).toFixed(2)} mi` : `${Math.round(ft).toLocaleString()} ft`);
+
   function locate(silent = false) {
     const L = LRef.current;
     const map = mapRef.current;
@@ -250,6 +280,54 @@ export function ParcelMap({ notes, selected, onSelect }: Props) {
           </div>
         )}
       </div>
+      {measure !== "off" && (
+        <div className="absolute bottom-6 left-1/2 z-[650] w-[min(92%,380px)] -translate-x-1/2 rounded-xl border bg-card p-3 shadow-panel">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex rounded-md border p-0.5 text-xs font-semibold">
+              {(["distance", "area"] as const).map((m) => (
+                <button
+                  key={m}
+                  onClick={() => setMeasure(m)}
+                  className={`rounded px-2.5 py-1 capitalize ${measure === m ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}
+                >
+                  {m}
+                </button>
+              ))}
+            </div>
+            <div className="flex gap-1">
+              <Button size="icon" variant="ghost" className="h-8 w-8" aria-label="Undo point" disabled={!pts.length} onClick={() => setPts((p) => p.slice(0, -1))}>
+                <Undo2 className="h-4 w-4" />
+              </Button>
+              <Button size="sm" variant="ghost" className="h-8" disabled={!pts.length} onClick={() => setPts([])}>Clear</Button>
+              <Button size="icon" variant="ghost" className="h-8 w-8" aria-label="Close measuring" onClick={() => { setMeasure("off"); setPts([]); }}>
+                <X className="h-4 w-4" />
+              </Button>
+            </div>
+          </div>
+          <div className="mt-2 font-mono text-sm">
+            {pts.length < (measure === "area" ? 3 : 2) ? (
+              <span className="text-muted-foreground">Tap the map to place points{measure === "area" ? " around the shape" : ""}.</span>
+            ) : measure === "distance" ? (
+              <span className="text-lg font-bold">{fmtFt(lengthFt)}</span>
+            ) : (
+              <div>
+                <span className="text-lg font-bold">{Math.round(areaSqFt).toLocaleString()} sq ft</span>
+                <span className="ml-2 text-muted-foreground">{(areaSqFt / 43560).toFixed(3)} ac</span>
+                <div className="text-xs text-muted-foreground">Perimeter {fmtFt(lengthFt + closeFt)}</div>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+      <Button
+        size="icon"
+        variant={measure !== "off" ? "default" : "secondary"}
+        onClick={() => { setMeasure(measure === "off" ? "distance" : "off"); setPts([]); }}
+        aria-label="Measure distance or area"
+        className="absolute bottom-[9.5rem] right-2.5 z-[500] h-11 w-11 rounded-full shadow-panel"
+      >
+        <Ruler className="h-5 w-5" />
+      </Button>
       <Button
         size="icon"
         onClick={() => locate(false)}
@@ -260,6 +338,18 @@ export function ParcelMap({ notes, selected, onSelect }: Props) {
       </Button>
     </div>
   );
+}
+
+// Spherical polygon area in square meters.
+function polygonAreaM2(pts: [number, number][]) {
+  const R = 6378137, rad = Math.PI / 180;
+  let a = 0;
+  for (let i = 0; i < pts.length; i++) {
+    const [la1, lo1] = pts[i]!;
+    const [la2, lo2] = pts[(i + 1) % pts.length]!;
+    a += (lo2 - lo1) * rad * (2 + Math.sin(la1 * rad) + Math.sin(la2 * rad));
+  }
+  return Math.abs((a * R * R) / 2);
 }
 
 export { featureCenter };
