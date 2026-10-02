@@ -3,6 +3,7 @@ import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Loader2, Plus, Trash2, Undo2
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 
 /** Surry County CAMA subarea codes; any custom code can also be typed. */
@@ -246,8 +247,12 @@ export function SketchDialog({
 
             <div className="space-y-1">
               <p className="text-xs font-medium text-muted-foreground">Code</p>
-              <Input list="subarea-codes" value={cur.code} onChange={(e) => update((s) => ({ ...s, code: e.target.value.toUpperCase().slice(0, 6) }))} className="font-mono" />
-              <datalist id="subarea-codes">{SUBAREA_CODES.map((c) => <option key={c.code} value={c.code}>{c.label}</option>)}</datalist>
+              <Select value={cur.code} onValueChange={(v) => update((s) => ({ ...s, code: v }))}>
+                <SelectTrigger className="font-mono"><SelectValue /></SelectTrigger>
+                <SelectContent className="z-[1100]">
+                  {SUBAREA_CODES.map((c) => <SelectItem key={c.code} value={c.code} className="font-mono">{c.code} — {c.label}</SelectItem>)}
+                </SelectContent>
+              </Select>
             </div>
 
             {cur.pts.length === 1 && (
