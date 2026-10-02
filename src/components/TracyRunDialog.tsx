@@ -18,7 +18,8 @@ function drawTracy(c: CanvasRenderingContext2D, x: number, y: number, frame: num
   c.fillStyle = SKIN;
   c.fillRect(x + 6, top, 12, 11);
   c.fillStyle = BLACK;
-  // glasses (frames + bridge)
+  // clear glasses (light frame, lenses stay open)
+  c.fillStyle = "#b9b9b9";
   c.fillRect(x + 7, top + 3, 5, 4);
   c.fillRect(x + 12, top + 3, 5, 4);
   c.fillStyle = SKIN;
