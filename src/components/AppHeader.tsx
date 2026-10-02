@@ -1,0 +1,38 @@
+import { Link, useNavigate } from "@tanstack/react-router";
+import { LogOut, Map as MapIcon, NotebookPen } from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
+import { Button } from "@/components/ui/button";
+
+export function AppHeader() {
+  const navigate = useNavigate();
+  const tab =
+    "inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-semibold text-ink-foreground/75 transition-colors hover:text-ink-foreground";
+  return (
+    <header className="z-[1000] flex h-14 shrink-0 items-center justify-between gap-2 bg-ink px-3 text-ink-foreground sm:px-5">
+      <Link to="/" className="flex items-center gap-2 font-display text-base font-extrabold tracking-tight">
+        <span className="grid h-7 w-7 place-items-center rounded bg-accent text-accent-foreground">S</span>
+        <span className="hidden sm:inline">Surry Parcel Notes</span>
+      </Link>
+      <nav className="flex items-center gap-1">
+        <Link to="/map" className={tab} activeProps={{ className: "bg-ink-foreground/15 !text-ink-foreground" }}>
+          <MapIcon className="h-4 w-4" /> Map
+        </Link>
+        <Link to="/notes" className={tab} activeProps={{ className: "bg-ink-foreground/15 !text-ink-foreground" }}>
+          <NotebookPen className="h-4 w-4" /> Notes
+        </Link>
+        <Button
+          variant="ghost"
+          size="icon"
+          aria-label="Sign out"
+          className="text-ink-foreground/75 hover:bg-ink-foreground/15 hover:text-ink-foreground"
+          onClick={async () => {
+            await supabase.auth.signOut();
+            navigate({ to: "/auth" });
+          }}
+        >
+          <LogOut className="h-4 w-4" />
+        </Button>
+      </nav>
+    </header>
+  );
+}

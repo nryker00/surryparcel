@@ -1,0 +1,297 @@
+import { useRef, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Camera, Copy, ExternalLink, Loader2, Trash2, X } from "lucide-react";
+import { toast } from "sonner";
+import { supabase } from "@/integrations/supabase/client";
+import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
+import { Badge } from "@/components/ui/badge";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+  COUNTY_RECORD_SEARCH_URL,
+  COUNTY_TAX_BILL_URL,
+  featureCenter,
+  mailingAddress,
+  money,
+  propertyAddress,
+  type ParcelFeature,
+} from "@/lib/parcels";
+import { NOTE_TAGS, photosQuery, type ParcelNote } from "@/lib/notes";
+import { cn } from "@/lib/utils";
+
+export function ParcelPanel({
+  parcel,
+  notes,
+  onClose,
+}: {
+  parcel: ParcelFeature;
+  notes: ParcelNote[];
+  onClose: () => void;
+}) {
+  const p = parcel.properties;
+  const addr = propertyAddress(p);
+  const parcelNotes = notes.filter((n) => n.parcel_id === p.Parcel);
+
+  return (
+    <div className="flex h-full flex-col">
+      <div className="flex items-start justify-between gap-3 border-b px-4 pb-3 pt-4">
+        <div className="min-w-0">
+          <p className="font-mono text-xs text-primary">PIN {p.Parcel}</p>
+          <h2 className="truncate font-display text-lg font-extrabold leading-tight">{p.Name1 || "Unknown owner"}</h2>
+          <p className="truncate text-sm text-muted-foreground">{addr || "No situs address"}</p>
+        </div>
+        <Button variant="ghost" size="icon" onClick={onClose} aria-label="Close">
+          <X className="h-4 w-4" />
+        </Button>
+      </div>
+      <Tabs defaultValue="info" className="flex min-h-0 flex-1 flex-col">
+        <TabsList className="mx-4 mt-3 grid grid-cols-3">
+          <TabsTrigger value="info">Info</TabsTrigger>
+          <TabsTrigger value="notes">Notes {parcelNotes.length > 0 && `(${parcelNotes.length})`}</TabsTrigger>
+          <TabsTrigger value="photos">Photos</TabsTrigger>
+        </TabsList>
+        <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-6">
+          <TabsContent value="info"><InfoTab parcel={parcel} /></TabsContent>
+          <TabsContent value="notes"><NotesTab parcel={parcel} notes={parcelNotes} /></TabsContent>
+          <TabsContent value="photos"><PhotosTab parcelId={p.Parcel} /></TabsContent>
+        </div>
+      </Tabs>
+    </div>
+  );
+}
+
+function Row({ k, v, mono }: { k: string; v: React.ReactNode; mono?: boolean }) {
+  return (
+    <div className="flex justify-between gap-4 border-b border-dashed py-2 text-sm last:border-0">
+      <span className="text-muted-foreground">{k}</span>
+      <span className={cn("text-right font-medium", mono && "font-mono")}>{v ?? "—"}</span>
+    </div>
+  );
+}
+
+function InfoTab({ parcel }: { parcel: ParcelFeature }) {
+  const p = parcel.properties;
+  return (
+    <div className="space-y-5 pt-2">
+      <section>
+        <h3 className="mb-1 font-mono text-[11px] uppercase tracking-widest text-muted-foreground">Ownership</h3>
+        <Row k="Owner" v={p.Name1} />
+        {p.Name2 && <Row k="Co-owner" v={p.Name2} />}
+        <Row k="Mailing address" v={mailingAddress(p)} />
+        <Row k="Property address" v={propertyAddress(p)} />
+        <Row k="Township" v={p.Township} />
+      </section>
+      <section>
+        <h3 className="mb-1 font-mono text-[11px] uppercase tracking-widest text-muted-foreground">Tax values</h3>
+        <Row k="Total assessed" v={money(p.TotalAssessedValue)} mono />
+        <Row k="Land" v={money(p.ParcelLandValue)} mono />
+        <Row k="Building" v={money(p.ParcelBuildingValue)} mono />
+        <Row k="Outbuildings / extras" v={money(p.ParcelObxfValue)} mono />
+      </section>
+      <section>
+        <h3 className="mb-1 font-mono text-[11px] uppercase tracking-widest text-muted-foreground">Land & deed</h3>
+        <Row k="Acreage" v={p.Calculated_Acreage != null ? `${p.Calculated_Acreage.toFixed(2)} ac` : null} mono />
+        <Row k="Deed book / page" v={p.DeedBook ? `${p.DeedBook} / ${p.DeedPage ?? ""}` : null} mono />
+        <Row k="Parcel number" v={p.Parcel} mono />
+      </section>
+      <div className="space-y-2">
+        <Button
+          className="w-full"
+          onClick={() => {
+            navigator.clipboard?.writeText(p.Parcel).catch(() => {});
+            toast.success("Parcel number copied — paste it into the county search.");
+            window.open(COUNTY_RECORD_SEARCH_URL, "_blank", "noopener");
+          }}
+        >
+          <ExternalLink className="h-4 w-4" /> View property record card
+        </Button>
+        <div className="grid grid-cols-2 gap-2">
+          <Button variant="outline" size="sm" onClick={() => window.open(COUNTY_TAX_BILL_URL, "_blank", "noopener")}>
+            Tax bills
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              navigator.clipboard?.writeText(p.Parcel);
+              toast.success("Copied");
+            }}
+          >
+            <Copy className="h-3.5 w-3.5" /> Copy PIN
+          </Button>
+        </div>
+        <p className="text-xs text-muted-foreground">
+          The county record card opens in a new tab; the parcel number is copied so you can paste it into the search.
+        </p>
+      </div>
+    </div>
+  );
+}
+
+function TagPicker({ value, onChange }: { value: string[]; onChange: (v: string[]) => void }) {
+  return (
+    <div className="flex flex-wrap gap-1.5">
+      {NOTE_TAGS.map((t) => {
+        const on = value.includes(t);
+        return (
+          <button
+            key={t}
+            type="button"
+            onClick={() => onChange(on ? value.filter((x) => x !== t) : [...value, t])}
+            className={cn(
+              "rounded-full border px-2.5 py-0.5 text-xs font-medium transition-colors",
+              on ? "border-primary bg-primary text-primary-foreground" : "bg-card text-muted-foreground hover:text-foreground",
+            )}
+          >
+            {t}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+function NotesTab({ parcel, notes }: { parcel: ParcelFeature; notes: ParcelNote[] }) {
+  const qc = useQueryClient();
+  const p = parcel.properties;
+  const [body, setBody] = useState("");
+  const [tags, setTags] = useState<string[]>([]);
+
+  const add = useMutation({
+    mutationFn: async () => {
+      const c = featureCenter(parcel);
+      const { error } = await supabase.from("parcel_notes").insert({
+        parcel_id: p.Parcel,
+        parcel_owner: p.Name1 ?? null,
+        parcel_address: propertyAddress(p),
+        lat: c?.[0] ?? null,
+        lng: c?.[1] ?? null,
+        body: body.trim(),
+        tags,
+      });
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      setBody("");
+      setTags([]);
+      qc.invalidateQueries({ queryKey: ["notes"] });
+      toast.success("Note saved");
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
+  const remove = useMutation({
+    mutationFn: async (id: string) => {
+      const { error } = await supabase.from("parcel_notes").delete().eq("id", id);
+      if (error) throw error;
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["notes"] }),
+  });
+
+  return (
+    <div className="space-y-4 pt-2">
+      <form
+        className="space-y-2 rounded-lg border bg-muted/50 p-3"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (body.trim() || tags.length) add.mutate();
+        }}
+      >
+        <Textarea placeholder="Add a note about this parcel…" value={body} onChange={(e) => setBody(e.target.value)} rows={3} />
+        <TagPicker value={tags} onChange={setTags} />
+        <Button type="submit" size="sm" disabled={add.isPending || (!body.trim() && !tags.length)}>
+          {add.isPending && <Loader2 className="h-3.5 w-3.5 animate-spin" />} Save note
+        </Button>
+      </form>
+      {notes.length === 0 && <p className="text-sm text-muted-foreground">No notes for this parcel yet.</p>}
+      {notes.map((n) => (
+        <article key={n.id} className="rounded-lg border bg-card p-3">
+          <div className="flex items-start justify-between gap-2">
+            <time className="font-mono text-[11px] text-muted-foreground">{new Date(n.created_at).toLocaleString()}</time>
+            <button onClick={() => remove.mutate(n.id)} aria-label="Delete note" className="text-muted-foreground hover:text-destructive">
+              <Trash2 className="h-3.5 w-3.5" />
+            </button>
+          </div>
+          {n.body && <p className="mt-1 whitespace-pre-wrap text-sm">{n.body}</p>}
+          {n.tags.length > 0 && (
+            <div className="mt-2 flex flex-wrap gap-1">
+              {n.tags.map((t) => <Badge key={t} variant="secondary">{t}</Badge>)}
+            </div>
+          )}
+        </article>
+      ))}
+    </div>
+  );
+}
+
+function PhotosTab({ parcelId }: { parcelId: string }) {
+  const qc = useQueryClient();
+  const input = useRef<HTMLInputElement>(null);
+  const { data: photos = [], isLoading } = useQuery(photosQuery(parcelId));
+  const [uploading, setUploading] = useState(false);
+  const [viewing, setViewing] = useState<string | null>(null);
+
+  const upload = async (files: FileList | null) => {
+    if (!files?.length) return;
+    setUploading(true);
+    try {
+      const { data: u } = await supabase.auth.getUser();
+      if (!u.user) throw new Error("Not signed in");
+      for (const file of Array.from(files)) {
+        const ext = file.name.split(".").pop() || "jpg";
+        const path = `${u.user.id}/${parcelId}/${crypto.randomUUID()}.${ext}`;
+        const { error } = await supabase.storage.from("parcel-photos").upload(path, file, { contentType: file.type });
+        if (error) throw error;
+        const { error: e2 } = await supabase.from("parcel_photos").insert({ parcel_id: parcelId, storage_path: path });
+        if (e2) throw e2;
+      }
+      toast.success("Photo uploaded");
+      qc.invalidateQueries({ queryKey: ["photos", parcelId] });
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Upload failed");
+    } finally {
+      setUploading(false);
+      if (input.current) input.current.value = "";
+    }
+  };
+
+  const remove = async (id: string, path: string) => {
+    await supabase.storage.from("parcel-photos").remove([path]);
+    await supabase.from("parcel_photos").delete().eq("id", id);
+    qc.invalidateQueries({ queryKey: ["photos", parcelId] });
+  };
+
+  return (
+    <div className="space-y-3 pt-2">
+      <input ref={input} type="file" accept="image/*" multiple className="hidden" onChange={(e) => upload(e.target.files)} />
+      <Button className="w-full" variant="outline" onClick={() => input.current?.click()} disabled={uploading}>
+        {uploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Camera className="h-4 w-4" />} Add photos
+      </Button>
+      {isLoading && <p className="text-sm text-muted-foreground">Loading photos…</p>}
+      {!isLoading && photos.length === 0 && <p className="text-sm text-muted-foreground">No photos yet.</p>}
+      <div className="grid grid-cols-2 gap-2">
+        {photos.map((ph) => (
+          <div key={ph.id} className="group relative aspect-square overflow-hidden rounded-md border bg-muted">
+            {ph.url && (
+              <button className="h-full w-full" onClick={() => setViewing(ph.url!)}>
+                <img src={ph.url} alt="Parcel photo" className="h-full w-full object-cover" loading="lazy" />
+              </button>
+            )}
+            <button
+              onClick={() => remove(ph.id, ph.storage_path)}
+              aria-label="Delete photo"
+              className="absolute right-1 top-1 rounded bg-card/90 p-1 text-muted-foreground hover:text-destructive"
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        ))}
+      </div>
+      {viewing && (
+        <button className="fixed inset-0 z-[2000] grid place-items-center bg-ink/90 p-4" onClick={() => setViewing(null)}>
+          <img src={viewing} alt="Parcel photo full size" className="max-h-full max-w-full rounded" />
+        </button>
+      )}
+    </div>
+  );
+}

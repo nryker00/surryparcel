@@ -1,0 +1,123 @@
+// Surry County, NC public parcel service (ArcGIS REST). Returns GeoJSON in WGS84.
+export const PARCEL_QUERY_URL =
+  "https://gis.co.surry.nc.us/arcgis/rest/services/Parcels/MapServer/0/query";
+export const COUNTY_RECORD_SEARCH_URL = "https://gis.co.surry.nc.us/ITSPublic/RealEstateSearch";
+export const COUNTY_TAX_BILL_URL = "https://gis.co.surry.nc.us/ITSPublic/TaxBillSearch";
+export const SURRY_CENTER: [number, number] = [36.41, -80.69];
+
+export type ParcelProps = {
+  OBJECTID: number;
+  Parcel: string;
+  Calculated_Acreage?: number | null;
+  Name1?: string | null;
+  Name2?: string | null;
+  Address1?: string | null;
+  Address2?: string | null;
+  City?: string | null;
+  State?: string | null;
+  ZipCode?: string | null;
+  TotalAssessedValue?: number | null;
+  HouseNumber?: number | null;
+  StreetDirection?: string | null;
+  StreetName?: string | null;
+  StreetType?: string | null;
+  StreetSuffix?: string | null;
+  ParcelLandValue?: number | null;
+  ParcelBuildingValue?: number | null;
+  ParcelObxfValue?: number | null;
+  DeedBook?: string | null;
+  DeedPage?: string | null;
+  Township?: string | null;
+};
+
+export type ParcelFeature = {
+  type: "Feature";
+  id?: number;
+  geometry: { type: "Polygon" | "MultiPolygon"; coordinates: any } | null;
+  properties: ParcelProps;
+};
+
+type FC = { type: "FeatureCollection"; features: ParcelFeature[] };
+
+async function query(params: Record<string, string>): Promise<ParcelFeature[]> {
+  const sp = new URLSearchParams({ outSR: "4326", f: "geojson", ...params });
+  const res = await fetch(`${PARCEL_QUERY_URL}?${sp.toString()}`);
+  if (!res.ok) throw new Error(`County GIS request failed (${res.status})`);
+  const json = (await res.json()) as FC & { error?: { message: string } };
+  if (json.error) throw new Error(json.error.message);
+  return json.features ?? [];
+}
+
+export function parcelsInBounds(w: number, s: number, e: number, n: number) {
+  return query({
+    where: "1=1",
+    geometry: `${w},${s},${e},${n}`,
+    geometryType: "esriGeometryEnvelope",
+    inSR: "4326",
+    spatialRel: "esriSpatialRelIntersects",
+    outFields: "OBJECTID,Parcel",
+    resultRecordCount: "1000",
+  });
+}
+
+export async function parcelAtPoint(lat: number, lng: number) {
+  const f = await query({
+    where: "1=1",
+    geometry: `${lng},${lat}`,
+    geometryType: "esriGeometryPoint",
+    inSR: "4326",
+    spatialRel: "esriSpatialRelIntersects",
+    outFields: "*",
+  });
+  return f[0] ?? null;
+}
+
+const esc = (s: string) => s.replace(/'/g, "''").toUpperCase();
+
+export async function parcelById(pin: string) {
+  const f = await query({ where: `Parcel = '${esc(pin)}'`, outFields: "*" });
+  return f[0] ?? null;
+}
+
+export function searchParcels(q: string) {
+  const t = q.trim();
+  if (!t) return Promise.resolve([]);
+  const m = t.match(/^(\d+)\s+(.+)$/);
+  let where: string;
+  if (m) {
+    where = `HouseNumber = ${Number(m[1])} AND UPPER(StreetName) LIKE '${esc(m[2] ?? "").split(" ")[0] ?? ""}%'`;
+  } else if (/^\d{4,}$/.test(t)) {
+    where = `Parcel LIKE '${esc(t)}%'`;
+  } else {
+    where = `UPPER(Name1) LIKE '%${esc(t)}%' OR UPPER(Name2) LIKE '%${esc(t)}%' OR UPPER(StreetName) LIKE '${esc(t)}%'`;
+  }
+  return query({ where, outFields: "*", resultRecordCount: "12", orderByFields: "Name1" });
+}
+
+export function propertyAddress(p: ParcelProps) {
+  const parts = [p.HouseNumber, p.StreetDirection, p.StreetName, p.StreetType, p.StreetSuffix]
+    .filter((x) => x !== null && x !== undefined && String(x).trim() !== "")
+    .join(" ");
+  return parts || null;
+}
+
+export function mailingAddress(p: ParcelProps) {
+  const line2 = [p.City, p.State, p.ZipCode].filter(Boolean).join(" ");
+  return [p.Address1, p.Address2, line2].filter((x) => x && String(x).trim()).join(", ") || null;
+}
+
+export function featureCenter(f: ParcelFeature): [number, number] | null {
+  if (!f.geometry) return null;
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  const walk = (c: any) => {
+    if (typeof c[0] === "number") {
+      minX = Math.min(minX, c[0]); maxX = Math.max(maxX, c[0]);
+      minY = Math.min(minY, c[1]); maxY = Math.max(maxY, c[1]);
+    } else c.forEach(walk);
+  };
+  walk(f.geometry.coordinates);
+  return [(minY + maxY) / 2, (minX + maxX) / 2];
+}
+
+export const money = (n?: number | null) =>
+  n == null ? "—" : n.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
