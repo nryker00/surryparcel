@@ -83,6 +83,33 @@ export type Database = {
         }
         Relationships: []
       }
+      parcel_reviews: {
+        Row: {
+          created_at: string
+          id: string
+          parcel_address: string | null
+          parcel_id: string
+          parcel_owner: string | null
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          parcel_address?: string | null
+          parcel_id: string
+          parcel_owner?: string | null
+          user_id?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          parcel_address?: string | null
+          parcel_id?: string
+          parcel_owner?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
