@@ -12,4 +12,20 @@ export default defineConfig({
     // nitro/vite builds from this
     server: { entry: "server" },
   },
+  vite: {
+    // Pre-bundle lazily-imported deps up front so the dev server never re-optimizes
+    // mid-session (which loads a second React copy and blanks the page).
+    optimizeDeps: {
+      include: [
+        "@radix-ui/react-dialog",
+        "@radix-ui/react-slot",
+        "@radix-ui/react-tabs",
+        "@radix-ui/react-label",
+        "leaflet",
+        "pdfjs-dist",
+        "sonner",
+        "lucide-react",
+      ],
+    },
+  },
 });
