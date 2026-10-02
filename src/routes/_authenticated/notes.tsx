@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { NOTE_TAGS, notesQuery, notesToCsv, recentPhotosQuery, reviewsQuery } from "@/lib/notes";
 import { cn } from "@/lib/utils";
+import { RoutePlanner } from "@/components/RoutePlanner";
 
 export const Route = createFileRoute("/_authenticated/notes")({
   head: () => ({
@@ -102,7 +103,10 @@ function NotesPage() {
 
         {reviews.length > 0 && (
           <section className="mt-6">
-            <h2 className="font-mono text-xs uppercase tracking-[0.2em] text-muted-foreground">Tagged for review ({reviews.length})</h2>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="font-mono text-xs uppercase tracking-[0.2em] text-muted-foreground">Tagged for review ({reviews.length})</h2>
+              <RoutePlanner reviews={reviews} />
+            </div>
             <div className="mt-2 grid gap-2 sm:grid-cols-2">
               {reviews.map((r) => (
                 <div key={r.id} className="flex items-start justify-between gap-2 rounded-lg border border-accent bg-card p-3">

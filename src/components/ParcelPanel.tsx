@@ -18,6 +18,7 @@ import {
 import { RecordCardViewer } from "@/components/RecordCardViewer";
 import { NOTE_TAGS, photosQuery, reviewsQuery, type ParcelNote } from "@/lib/notes";
 import { cn } from "@/lib/utils";
+import { enqueue, isNetworkError } from "@/lib/offline-queue";
 
 export function ParcelPanel({
   parcel,
@@ -188,9 +189,9 @@ function NotesTab({ parcel, notes }: { parcel: ParcelFeature; notes: ParcelNote[
   const [tags, setTags] = useState<string[]>([]);
 
   const add = useMutation({
-    mutationFn: async () => {
+    mutationFn: async (): Promise<"saved" | "queued"> => {
       const c = featureCenter(parcel);
-      const { error } = await supabase.from("parcel_notes").insert({
+      const payload = {
         parcel_id: p.Parcel,
         parcel_owner: p.Name1 ?? null,
         parcel_address: propertyAddress(p),
@@ -198,14 +199,24 @@ function NotesTab({ parcel, notes }: { parcel: ParcelFeature; notes: ParcelNote[
         lng: c?.[1] ?? null,
         body: body.trim(),
         tags,
-      });
-      if (error) throw error;
+      };
+      try {
+        if (!navigator.onLine) throw new Error("offline");
+        const { error } = await supabase.from("parcel_notes").insert(payload);
+        if (error) throw error;
+        return "saved";
+      } catch (e) {
+        if (!isNetworkError(e)) throw e;
+        await enqueue({ kind: "note", payload });
+        return "queued";
+      }
     },
-    onSuccess: () => {
+    onSuccess: (r) => {
       setBody("");
       setTags([]);
       qc.invalidateQueries({ queryKey: ["notes"] });
-      toast.success("Note saved");
+      if (r === "queued") toast("No signal — note saved on this device and will upload automatically");
+      else toast.success("Note saved");
     },
     onError: (e: Error) => toast.error(e.message),
   });
@@ -265,10 +276,20 @@ function PhotosTab({ parcelId }: { parcelId: string }) {
   const upload = async (files: FileList | null) => {
     if (!files?.length) return;
     setUploading(true);
+    const list = Array.from(files);
+    const queueRest = async (from: number) => {
+      for (const file of list.slice(from)) {
+        await enqueue({ kind: "photo", parcel_id: parcelId, blob: file, ext: file.name.split(".").pop() || "jpg", type: file.type });
+      }
+      toast("No signal — photo saved on this device and will upload automatically");
+    };
+    let i = 0;
     try {
+      if (!navigator.onLine) return await queueRest(0);
       const { data: u } = await supabase.auth.getUser();
       if (!u.user) throw new Error("Not signed in");
-      for (const file of Array.from(files)) {
+      for (; i < list.length; i++) {
+        const file = list[i]!;
         const ext = file.name.split(".").pop() || "jpg";
         const path = `${u.user.id}/${parcelId}/${crypto.randomUUID()}.${ext}`;
         const { error } = await supabase.storage.from("parcel-photos").upload(path, file, { contentType: file.type });
@@ -279,7 +300,8 @@ function PhotosTab({ parcelId }: { parcelId: string }) {
       toast.success("Photo uploaded");
       qc.invalidateQueries({ queryKey: ["photos"] });
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Upload failed");
+      if (isNetworkError(e)) await queueRest(i);
+      else toast.error(e instanceof Error ? e.message : "Upload failed");
     } finally {
       setUploading(false);
       if (input.current) input.current.value = "";

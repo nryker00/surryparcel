@@ -1,0 +1,100 @@
+// Offline field queue: notes and photos saved while signal is down are kept in
+// the browser (IndexedDB) and uploaded automatically once back online.
+import { supabase } from "@/integrations/supabase/client";
+
+export type QueuedNote = {
+  id: string;
+  kind: "note";
+  created: number;
+  payload: {
+    parcel_id: string;
+    parcel_owner: string | null;
+    parcel_address: string | null;
+    lat: number | null;
+    lng: number | null;
+    body: string;
+    tags: string[];
+  };
+};
+export type QueuedPhoto = { id: string; kind: "photo"; created: number; parcel_id: string; blob: Blob; ext: string; type: string };
+export type QueueItem = QueuedNote | QueuedPhoto;
+
+const DB = "surry-field-queue";
+const STORE = "items";
+const EVT = "field-queue-change";
+
+function db(): Promise<IDBDatabase> {
+  return new Promise((res, rej) => {
+    const r = indexedDB.open(DB, 1);
+    r.onupgradeneeded = () => r.result.createObjectStore(STORE, { keyPath: "id" });
+    r.onsuccess = () => res(r.result);
+    r.onerror = () => rej(r.error);
+  });
+}
+
+async function tx<T>(mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBRequest<T>): Promise<T> {
+  const d = await db();
+  return new Promise((res, rej) => {
+    const req = fn(d.transaction(STORE, mode).objectStore(STORE));
+    req.onsuccess = () => res(req.result);
+    req.onerror = () => rej(req.error);
+  });
+}
+
+const notify = () => window.dispatchEvent(new Event(EVT));
+export const onQueueChange = (fn: () => void) => {
+  window.addEventListener(EVT, fn);
+  return () => window.removeEventListener(EVT, fn);
+};
+
+export async function enqueue(item: Omit<QueuedNote, "id" | "created"> | Omit<QueuedPhoto, "id" | "created">) {
+  await tx("readwrite", (s) => s.put({ ...item, id: crypto.randomUUID(), created: Date.now() }));
+  notify();
+}
+
+export const listQueue = () => tx<QueueItem[]>("readonly", (s) => s.getAll() as IDBRequest<QueueItem[]>);
+const removeItem = (id: string) => tx("readwrite", (s) => s.delete(id));
+
+/** True when an error looks like lost connectivity rather than a real rejection. */
+export function isNetworkError(e: unknown) {
+  if (typeof navigator !== "undefined" && !navigator.onLine) return true;
+  const msg = e instanceof Error ? e.message : String((e as any)?.message ?? e);
+  return /fetch|network|load failed|timed? ?out/i.test(msg);
+}
+
+let flushing = false;
+/** Upload everything waiting. Returns how many items were sent. */
+export async function flushQueue(): Promise<number> {
+  if (flushing || !navigator.onLine) return 0;
+  flushing = true;
+  let sent = 0;
+  try {
+    const { data: u } = await supabase.auth.getUser();
+    if (!u.user) return 0;
+    const items = (await listQueue()).sort((a, b) => a.created - b.created);
+    for (const it of items) {
+      try {
+        if (it.kind === "note") {
+          const { error } = await supabase.from("parcel_notes").insert(it.payload);
+          if (error) throw error;
+        } else {
+          const path = `${u.user.id}/${it.parcel_id}/${crypto.randomUUID()}.${it.ext}`;
+          const { error } = await supabase.storage.from("parcel-photos").upload(path, it.blob, { contentType: it.type });
+          if (error) throw error;
+          const { error: e2 } = await supabase.from("parcel_photos").insert({ parcel_id: it.parcel_id, storage_path: path });
+          if (e2) throw e2;
+        }
+        await removeItem(it.id);
+        sent++;
+      } catch (e) {
+        if (isNetworkError(e)) break; // still offline — try later
+        await removeItem(it.id); // permanently rejected; don't block the queue
+        console.error("Dropped queued item", e);
+      }
+    }
+  } finally {
+    flushing = false;
+    if (sent) notify();
+  }
+  return sent;
+}
