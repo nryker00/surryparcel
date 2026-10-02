@@ -244,14 +244,13 @@ export function SketchDialog({
               {sections.map((s, i) => {
                 const r = ring(s); const closed = isClosed(s);
                 const d = r.map((p, j) => `${j ? "L" : "M"}${p.x} ${p.y}`).join(" ") + (closed ? "Z" : "");
-                const segs = closed ? r.length : r.length - 1;
                 return (
                   <g key={i} onClick={() => setActive(i)} className="cursor-pointer">
                     <path d={d} fill={closed ? (isLiving(s.code) ? "var(--primary)" : "var(--accent)") : "none"} fillOpacity={0.15}
                       stroke={i === active ? "var(--primary)" : "var(--foreground)"} strokeWidth={i === active ? fs * 0.18 : fs * 0.1} />
-                    {Array.from({ length: segs }).map((_, j) => {
-                      const a = r[j]!, b = r[(j + 1) % r.length]!;
-                      return <text key={j} x={(a.x + b.x) / 2} y={(a.y + b.y) / 2} fontSize={fs * 0.8} textAnchor="middle" fill="var(--foreground)" className="font-mono">{fmt(Math.hypot(b.x - a.x, b.y - a.y))}'</text>;
+                    {mergedSegs(r, closed).map((m, j) => {
+                      const a = m.a, b = m.b;
+                      return <text key={j} x={(a.x + b.x) / 2} y={(a.y + b.y) / 2} fontSize={fs * 0.8} textAnchor="middle" fill="var(--foreground)" className="font-mono">{fmt(m.len)}'</text>;
                     })}
                     {closed && (() => {
                       const cx = r.reduce((t, p) => t + p.x, 0) / r.length, cy = r.reduce((t, p) => t + p.y, 0) / r.length;
