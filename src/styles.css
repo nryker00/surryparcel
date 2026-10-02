@@ -126,6 +126,14 @@
   font-family: var(--font-sans);
   background: var(--muted);
 }
+/* Standard cursor for precise selection/measuring; grabbing only while panning */
+.leaflet-container.leaflet-grab {
+  cursor: default;
+}
+.leaflet-dragging.leaflet-grab,
+.leaflet-dragging .leaflet-grab {
+  cursor: grabbing;
+}
 .leaflet-control-layers,
 .leaflet-bar a {
   background: var(--card) !important;

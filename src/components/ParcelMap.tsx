@@ -63,7 +63,6 @@ export function ParcelMap({ notes, selected, onSelect }: Props) {
           attribution: "Esri · Surry County GIS",
         });
       const sat = esri("World_Imagery").addTo(map);
-      const labels = esri("Reference/World_Boundaries_and_Places");
       const structures = L.layerGroup();
       structureLayer.current = structures;
       const pinLabels = L.layerGroup();
@@ -84,7 +83,7 @@ export function ParcelMap({ notes, selected, onSelect }: Props) {
       L.control
         .layers(
           { Satellite: sat, Street: esri("World_Street_Map"), Topographic: esri("World_Topo_Map") },
-          { "Parcel numbers": pinLabels, "Structure addresses": structures, "Place labels": labels },
+          { "Parcel numbers": pinLabels, "Structure addresses": structures },
           { position: "topright" },
         )
         .addTo(map);
@@ -268,7 +267,7 @@ export function ParcelMap({ notes, selected, onSelect }: Props) {
   return (
     <div className="relative h-full w-full">
       <div ref={el} className="h-full w-full" />
-      <div className="pointer-events-none absolute inset-x-0 top-3 z-[500] flex justify-center">
+      <div className="pointer-events-none absolute inset-x-0 top-[3.75rem] z-[500] flex justify-center">
         {zoomHint && (
           <div className="rounded-full bg-ink/85 px-3 py-1 text-xs font-medium text-ink-foreground">
             Zoom in to see parcel lines — or tap anywhere to select a parcel
