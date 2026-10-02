@@ -73,6 +73,42 @@ const ring = (s: Section) => (isClosed(s) ? s.pts.slice(0, -1) : s.pts);
 const fmt = (n: number) => (Math.round(n * 10) / 10).toLocaleString();
 const isLiving = (code: string) => SUBAREA_CODES.find((c) => c.code === code)?.living ?? false;
 
+/** Merge consecutive collinear segments into one run — a straight wall drawn in
+ *  several taps (e.g. 1-ft steps) shows a single summed length label. */
+const mergedSegs = (pts: Pt[], closed: boolean): { a: Pt; b: Pt; len: number }[] => {
+  const n = pts.length;
+  if (n < 2) return [];
+  const dir = (i: number) => {
+    const a = pts[i]!, b = pts[(i + 1) % n]!;
+    const L = Math.hypot(b.x - a.x, b.y - a.y);
+    return L < 0.001 ? null : { ux: (b.x - a.x) / L, uy: (b.y - a.y) / L };
+  };
+  // For closed rings, start at a corner so a merged run can't straddle the seam.
+  let start = 0;
+  if (closed) {
+    const d0 = dir(0)!;
+    for (let i = 1; i < n; i++) {
+      const d = dir(i);
+      if (d && d0 && (Math.abs(d.ux - d0.ux) > 1e-4 || Math.abs(d.uy - d0.uy) > 1e-4)) { start = i; break; }
+    }
+  }
+  const ordered = [...pts.slice(start), ...pts.slice(0, start)];
+  const segs: { a: Pt; b: Pt; len: number; ux: number; uy: number }[] = [];
+  for (let i = 0; i < ordered.length; i++) {
+    const a = ordered[i]!;
+    const b = closed ? ordered[(i + 1) % ordered.length]! : ordered[i + 1];
+    if (!b) break;
+    const L = Math.hypot(b.x - a.x, b.y - a.y);
+    if (L < 0.001) continue;
+    const ux = (b.x - a.x) / L, uy = (b.y - a.y) / L;
+    const prev = segs[segs.length - 1]!;
+    if (prev && Math.abs(prev.ux - ux) < 1e-4 && Math.abs(prev.uy - uy) < 1e-4) {
+      prev.b = b; prev.len += L;
+    } else segs.push({ a, b, len: L, ux, uy });
+  }
+  return segs;
+};
+
 export function SketchDialog({
   open, onOpenChange, parcelId, onSave,
 }: { open: boolean; onOpenChange: (o: boolean) => void; parcelId: string; onSave: (file: File) => Promise<void> }) {
@@ -158,12 +194,10 @@ export function SketchDialog({
       r.forEach((p, i) => (i ? g.lineTo(ox + p.x * scale, oy + p.y * scale) : g.moveTo(ox + p.x * scale, oy + p.y * scale)));
       if (isClosed(s)) { g.closePath(); g.fillStyle = isLiving(s.code) ? "rgba(46,94,62,0.12)" : "rgba(196,140,40,0.12)"; g.fill(); }
       g.strokeStyle = "#1f2a1f"; g.lineWidth = 3; g.stroke();
-      // wall dims
+      // wall dims — collinear segments merged into one summed length
       g.font = "16px Arial"; g.fillStyle = "#1f2a1f"; g.textAlign = "center";
-      const segs = isClosed(s) ? r.length : r.length - 1;
-      for (let i = 0; i < segs; i++) {
-        const a = r[i]!, b = r[(i + 1) % r.length]!;
-        const L = Math.hypot(b.x - a.x, b.y - a.y);
+      for (const m of mergedSegs(r, isClosed(s))) {
+        const { a, b, len: L } = m;
         const mx = ox + ((a.x + b.x) / 2) * scale, my = oy + ((a.y + b.y) / 2) * scale;
         const nx = -(b.y - a.y) / L, ny = (b.x - a.x) / L;
         g.fillText(`${fmt(L)}'`, mx + nx * 14, my + ny * 14 + 5);
@@ -210,14 +244,13 @@ export function SketchDialog({
               {sections.map((s, i) => {
                 const r = ring(s); const closed = isClosed(s);
                 const d = r.map((p, j) => `${j ? "L" : "M"}${p.x} ${p.y}`).join(" ") + (closed ? "Z" : "");
-                const segs = closed ? r.length : r.length - 1;
                 return (
                   <g key={i} onClick={() => setActive(i)} className="cursor-pointer">
                     <path d={d} fill={closed ? (isLiving(s.code) ? "var(--primary)" : "var(--accent)") : "none"} fillOpacity={0.15}
                       stroke={i === active ? "var(--primary)" : "var(--foreground)"} strokeWidth={i === active ? fs * 0.18 : fs * 0.1} />
-                    {Array.from({ length: segs }).map((_, j) => {
-                      const a = r[j]!, b = r[(j + 1) % r.length]!;
-                      return <text key={j} x={(a.x + b.x) / 2} y={(a.y + b.y) / 2} fontSize={fs * 0.8} textAnchor="middle" fill="var(--foreground)" className="font-mono">{fmt(Math.hypot(b.x - a.x, b.y - a.y))}'</text>;
+                    {mergedSegs(r, closed).map((m, j) => {
+                      const a = m.a, b = m.b;
+                      return <text key={j} x={(a.x + b.x) / 2} y={(a.y + b.y) / 2} fontSize={fs * 0.8} textAnchor="middle" fill="var(--foreground)" className="font-mono">{fmt(m.len)}'</text>;
                     })}
                     {closed && (() => {
                       const cx = r.reduce((t, p) => t + p.x, 0) / r.length, cy = r.reduce((t, p) => t + p.y, 0) / r.length;
