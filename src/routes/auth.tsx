@@ -1,8 +1,9 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
-import { lovable } from "@/integrations/lovable";
+import { signInWithKey, signUpWithKey } from "@/lib/auth.functions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -22,9 +23,12 @@ export const Route = createFileRoute("/auth")({
 function AuthPage() {
   const navigate = useNavigate();
   const [mode, setMode] = useState<"in" | "up">("in");
-  const [email, setEmail] = useState("");
+  const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
+  const [securityKey, setSecurityKey] = useState("");
   const [busy, setBusy] = useState(false);
+  const doSignIn = useServerFn(signInWithKey);
+  const doSignUp = useServerFn(signUpWithKey);
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => {
@@ -40,28 +44,16 @@ function AuthPage() {
     e.preventDefault();
     setBusy(true);
     try {
-      if (mode === "in") {
-        const { error } = await supabase.auth.signInWithPassword({ email, password });
-        if (error) throw error;
-      } else {
-        const { data, error } = await supabase.auth.signUp({
-          email,
-          password,
-          options: { emailRedirectTo: `${window.location.origin}/map` },
-        });
-        if (error) throw error;
-        if (!data.session) toast.success("Check your email to confirm your account.");
-      }
+      const payload = { data: { username, password, securityKey } };
+      const tokens = mode === "in" ? await doSignIn(payload) : await doSignUp(payload);
+      const { error } = await supabase.auth.setSession(tokens);
+      if (error) throw error;
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Something went wrong");
+      const msg = err instanceof Error ? err.message : "Something went wrong";
+      toast.error(msg.startsWith("[") ? "Please check your entries." : msg);
     } finally {
       setBusy(false);
     }
-  };
-
-  const google = async () => {
-    const result = await lovable.auth.signInWithOAuth("google", { redirect_uri: window.location.origin + "/auth" });
-    if (result.error) toast.error("Google sign-in failed");
   };
 
   return (
@@ -69,20 +61,18 @@ function AuthPage() {
       <div className="w-full max-w-sm rounded-xl border bg-card p-7 shadow-panel">
         <p className="font-mono text-[11px] uppercase tracking-[0.25em] text-primary">Surry County Tax Office</p>
         <h1 className="mt-2 font-display text-2xl font-extrabold">{mode === "in" ? "Welcome back" : "Create your account"}</h1>
-        <Button variant="outline" className="mt-6 w-full" onClick={google}>
-          Continue with Google
-        </Button>
-        <div className="my-5 flex items-center gap-3 text-xs text-muted-foreground">
-          <div className="h-px flex-1 bg-border" /> or <div className="h-px flex-1 bg-border" />
-        </div>
-        <form onSubmit={submit} className="space-y-4">
+        <form onSubmit={submit} className="mt-6 space-y-4">
           <div className="space-y-1.5">
-            <Label htmlFor="email">Email</Label>
-            <Input id="email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
+            <Label htmlFor="username">Username</Label>
+            <Input id="username" required minLength={3} autoCapitalize="none" autoCorrect="off" autoComplete="username" placeholder="e.g. jsmith" value={username} onChange={(e) => setUsername(e.target.value)} />
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="password">Password</Label>
-            <Input id="password" type="password" required minLength={6} value={password} onChange={(e) => setPassword(e.target.value)} />
+            <Input id="password" type="password" required minLength={6} autoComplete={mode === "in" ? "current-password" : "new-password"} value={password} onChange={(e) => setPassword(e.target.value)} />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="key">Security key</Label>
+            <Input id="key" type="password" required autoComplete="off" value={securityKey} onChange={(e) => setSecurityKey(e.target.value)} />
           </div>
           <Button type="submit" className="w-full" disabled={busy}>
             {busy ? "Please wait…" : mode === "in" ? "Sign in" : "Sign up"}
