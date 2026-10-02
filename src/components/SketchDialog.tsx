@@ -1,5 +1,5 @@
-import { useMemo, useState } from "react";
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Loader2, Plus, Trash2, Undo2 } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Loader2, Plus, Trash2, Undo2, ZoomIn, ZoomOut } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -71,6 +71,7 @@ const isClosed = (s: Section) => {
 };
 const ring = (s: Section) => (isClosed(s) ? s.pts.slice(0, -1) : s.pts);
 const fmt = (n: number) => (Math.round(n * 10) / 10).toLocaleString();
+const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 /** Points along a circular arc from a to b bulging `sag` ft to the left (negative = right).
  *  Returns intermediate points (flagged c) plus the end point. */
 const arcPts = (a: Pt, b: Pt, sag: number): Pt[] => {
@@ -155,6 +156,11 @@ export function SketchDialog({
   const [saving, setSaving] = useState(false);
   const [pend, setPend] = useState<Pt>({ x: 0, y: 0 }); // offset of the line being placed
   const [sagDeg, setSagDeg] = useState(0); // curve angle in degrees
+  const [view, setView] = useState<{ zoom: number; x: number; y: number } | null>(null); // preview zoom/pan
+  const svgRef = useRef<SVGSVGElement | null>(null);
+  const boxRef = useRef({ x: 0, y: 0, w: 1, h: 1 });
+  const dragRef = useRef<{ sx: number; sy: number; x: number; y: number; scale: number } | null>(null);
+  const panMovedRef = useRef(false);
   const cur = sections[active]!;
   const hasPend = Math.hypot(pend.x, pend.y) > 0.001;
   const lastPt = cur.pts[cur.pts.length - 1]!;
@@ -285,9 +291,55 @@ export function SketchDialog({
 
   // SVG preview
   const vbPad = 6;
-  const vb = `${minX - vbPad} ${minY - vbPad} ${maxX - minX + vbPad * 2} ${maxY - minY + vbPad * 2}`;
+  const bX = minX - vbPad, bY = minY - vbPad;
+  const bW = maxX - minX + vbPad * 2, bH = maxY - minY + vbPad * 2;
+  boxRef.current = { x: bX, y: bY, w: bW, h: bH };
+  const zoom = view?.zoom ?? 1;
+  const vw = bW / zoom, vh = bH / zoom;
+  const vx = view ? view.x : bX, vy = view ? view.y : bY;
+  const vb = `${vx} ${vy} ${vw} ${vh}`;
   const fs = Math.max(maxX - minX, maxY - minY) / 28;
   const anyClosed = sections.some(isClosed);
+
+  const zoomBy = (f: number) => setView((v0) => {
+    const b = boxRef.current;
+    const z = v0?.zoom ?? 1;
+    const nz = clamp(z * f, 1, 12);
+    if (nz === z) return v0;
+    if (nz === 1) return null;
+    const cx = v0 ? v0.x + b.w / z / 2 : b.x + b.w / 2;
+    const cy = v0 ? v0.y + b.h / z / 2 : b.y + b.h / 2;
+    const nw = b.w / nz, nh = b.h / nz;
+    return { zoom: nz, x: clamp(cx - nw / 2, b.x, b.x + b.w - nw), y: clamp(cy - nh / 2, b.y, b.y + b.h - nh) };
+  });
+
+  // Wheel zoom — native non-passive listener, anchored at the cursor
+  useEffect(() => {
+    setView(null);
+    if (!open) return;
+    const el = svgRef.current;
+    if (!el) return;
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      const b = boxRef.current;
+      const rect = el.getBoundingClientRect();
+      const px = (e.clientX - rect.left) / rect.width;
+      const py = (e.clientY - rect.top) / rect.height;
+      const dy = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 100 : 1);
+      setView((v0) => {
+        const z = v0?.zoom ?? 1;
+        const nz = clamp(z * Math.exp(-dy * 0.0015), 1, 12);
+        if (nz === z) return v0;
+        if (nz === 1) return null;
+        const sx = v0 ? v0.x + px * (b.w / z) : b.x + px * b.w;
+        const sy = v0 ? v0.y + py * (b.h / z) : b.y + py * b.h;
+        const nw = b.w / nz, nh = b.h / nz;
+        return { zoom: nz, x: clamp(sx - px * nw, b.x, b.x + b.w - nw), y: clamp(sy - py * nh, b.y, b.y + b.h - nh) };
+      });
+    };
+    el.addEventListener("wheel", onWheel, { passive: false });
+    return () => el.removeEventListener("wheel", onWheel);
+  }, [open]);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
