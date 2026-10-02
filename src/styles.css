@@ -165,3 +165,6 @@
   border-radius: 3px;
   pointer-events: none;
 }
+
+/* Keep Leaflet pane z-indexes inside the map so dialogs/menus render above it */
+.leaflet-container { isolation: isolate; }

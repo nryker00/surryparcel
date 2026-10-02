@@ -11,3 +11,5 @@
 
 - Parcel geometry and tax attributes are fetched client-side from Surry County's public ArcGIS REST service (src/lib/parcels.ts); only user notes/photos are stored in the backend — county data stays authoritative and current.
 - Notes and photos are per-user private (RLS on user_id, storage paths prefixed with user id) — team members never see each other's data.
+- County PDFs/data that browsers may block are relayed through `/api/public/*` routes and the record card renders in-app via pdf.js (v4 for browser compatibility) — desktop browsers/extensions block the county site and sandboxed PDF tabs.
+- `.leaflet-container` uses `isolation: isolate` and dialogs use z-[1100] — Leaflet panes (z 400–1000) otherwise cover overlays.
