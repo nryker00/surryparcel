@@ -88,16 +88,16 @@ export function SketchDialog({
 
   const step = (dx: number, dy: number) => {
     const d = parseFloat(len);
-    if (!d || d <= 0) return;
+    const dist = d && d > 0 ? d : 1;
     update((s) => {
       if (moveMode) {
         if (s.pts.length > 1) return s;
-        const p = { x: s.start.x + dx * d, y: s.start.y + dy * d };
+        const p = { x: s.start.x + dx * dist, y: s.start.y + dy * dist };
         return { ...s, start: p, pts: [p] };
       }
       if (isClosed(s)) return s;
       const last = s.pts[s.pts.length - 1]!;
-      return { ...s, pts: [...s.pts, { x: last.x + dx * d, y: last.y + dy * d }] };
+      return { ...s, pts: [...s.pts, { x: last.x + dx * dist, y: last.y + dy * dist }] };
     });
     setLen("");
   };
