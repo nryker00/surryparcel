@@ -18,6 +18,8 @@ export const Route = createFileRoute("/_authenticated/map")({
       { name: "description", content: "Interactive Surry County parcel map with tax data, notes and photos." },
       { property: "og:title", content: "Map — Surry County Tax Office" },
       { property: "og:description", content: "Interactive Surry County parcel map with tax data, notes and photos." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
   component: MapPage,
