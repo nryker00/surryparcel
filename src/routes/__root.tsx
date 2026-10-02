@@ -78,9 +78,9 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1, viewport-fit=cover" },
-      { title: "Surry Parcel Notes" },
+      { title: "Surry County Tax Office" },
       { name: "description", content: "Field map of Surry County, NC parcels with private notes and photos." },
-      { property: "og:title", content: "Surry Parcel Notes" },
+      { property: "og:title", content: "Surry County Tax Office" },
       { property: "og:description", content: "Field map of Surry County, NC parcels with private notes and photos." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },

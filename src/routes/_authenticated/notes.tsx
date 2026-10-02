@@ -14,9 +14,9 @@ import { RoutePlanner } from "@/components/RoutePlanner";
 export const Route = createFileRoute("/_authenticated/notes")({
   head: () => ({
     meta: [
-      { title: "My notes — Surry Parcel Notes" },
+      { title: "My notes — Surry County Tax Office" },
       { name: "description", content: "All of your parcel notes in one list, with the parcel each is attached to." },
-      { property: "og:title", content: "My notes — Surry Parcel Notes" },
+      { property: "og:title", content: "My notes — Surry County Tax Office" },
       { property: "og:description", content: "All of your parcel notes in one list, with the parcel each is attached to." },
     ],
   }),

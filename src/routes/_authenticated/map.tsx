@@ -14,9 +14,9 @@ export const Route = createFileRoute("/_authenticated/map")({
   validateSearch: z.object({ parcel: z.string().optional() }),
   head: () => ({
     meta: [
-      { title: "Map — Surry Parcel Notes" },
+      { title: "Map — Surry County Tax Office" },
       { name: "description", content: "Interactive Surry County parcel map with tax data, notes and photos." },
-      { property: "og:title", content: "Map — Surry Parcel Notes" },
+      { property: "og:title", content: "Map — Surry County Tax Office" },
       { property: "og:description", content: "Interactive Surry County parcel map with tax data, notes and photos." },
     ],
   }),

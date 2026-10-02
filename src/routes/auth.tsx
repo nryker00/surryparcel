@@ -10,9 +10,9 @@ import { Label } from "@/components/ui/label";
 export const Route = createFileRoute("/auth")({
   head: () => ({
     meta: [
-      { title: "Sign in — Surry Parcel Notes" },
+      { title: "Sign in — Surry County Tax Office" },
       { name: "description", content: "Sign in to your private Surry County parcel notes and photos." },
-      { property: "og:title", content: "Sign in — Surry Parcel Notes" },
+      { property: "og:title", content: "Sign in — Surry County Tax Office" },
       { property: "og:description", content: "Sign in to your private Surry County parcel notes and photos." },
     ],
   }),
@@ -67,7 +67,7 @@ function AuthPage() {
   return (
     <main className="topo-bg grid min-h-screen place-items-center px-4">
       <div className="w-full max-w-sm rounded-xl border bg-card p-7 shadow-panel">
-        <p className="font-mono text-[11px] uppercase tracking-[0.25em] text-primary">Surry Parcel Notes</p>
+        <p className="font-mono text-[11px] uppercase tracking-[0.25em] text-primary">Surry County Tax Office</p>
         <h1 className="mt-2 font-display text-2xl font-extrabold">{mode === "in" ? "Welcome back" : "Create your account"}</h1>
         <Button variant="outline" className="mt-6 w-full" onClick={google}>
           Continue with Google
