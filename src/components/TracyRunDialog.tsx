@@ -14,12 +14,17 @@ type House = { x: number; w: number; h: number; kind: number };
 function drawTracy(c: CanvasRenderingContext2D, x: number, y: number, frame: number, jumping: boolean, dead: boolean) {
   // y = feet baseline
   const top = y - 44;
-  // head (bald top, fringe on sides)
+  // head (fully bald)
   c.fillStyle = SKIN;
   c.fillRect(x + 6, top, 12, 11);
-  c.fillStyle = "#6b5a48";
-  c.fillRect(x + 5, top + 4, 2, 5);
-  c.fillRect(x + 17, top + 4, 2, 5);
+  c.fillStyle = BLACK;
+  // glasses (frames + bridge)
+  c.fillRect(x + 7, top + 3, 5, 4);
+  c.fillRect(x + 12, top + 3, 5, 4);
+  c.fillStyle = SKIN;
+  // lenses (knock out the frame fill)
+  c.fillRect(x + 8, top + 4, 3, 2);
+  c.fillRect(x + 13, top + 4, 3, 2);
   c.fillStyle = BLACK;
   if (dead) {
     c.fillRect(x + 13, top + 4, 3, 1);
