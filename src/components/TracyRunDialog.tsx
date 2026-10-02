@@ -18,19 +18,13 @@ function drawTracy(c: CanvasRenderingContext2D, x: number, y: number, frame: num
   c.fillStyle = SKIN;
   c.fillRect(x + 6, top, 12, 11);
   c.fillStyle = BLACK;
-  // clear glasses (light frame, lenses stay open)
-  c.fillStyle = "#b9b9b9";
-  c.fillRect(x + 7, top + 3, 5, 4);
-  c.fillRect(x + 12, top + 3, 5, 4);
-  c.fillStyle = SKIN;
-  // lenses (knock out the frame fill)
-  c.fillRect(x + 8, top + 4, 3, 2);
-  c.fillRect(x + 13, top + 4, 3, 2);
-  c.fillStyle = BLACK;
   if (dead) {
-    c.fillRect(x + 13, top + 4, 3, 1);
-    c.fillRect(x + 14, top + 3, 1, 3);
-  } else c.fillRect(x + 14, top + 4, 2, 2);
+    c.fillRect(x + 14, top + 4, 1, 1);
+    c.fillRect(x + 13, top + 5, 1, 1);
+    c.fillRect(x + 15, top + 5, 1, 1);
+  } else {
+    c.fillRect(x + 14, top + 4, 2, 2);
+  }
   c.fillRect(x + 13, top + 8, 3, 1);
   // black polo
   c.fillStyle = BLACK;
