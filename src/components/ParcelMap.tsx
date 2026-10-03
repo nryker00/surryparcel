@@ -26,6 +26,7 @@ export function ParcelMap({ notes, selected, onSelect }: Props) {
   const structureLayer = useRef<Leaflet.LayerGroup | null>(null);
   const noteLayer = useRef<Leaflet.LayerGroup | null>(null);
   const gpsMarker = useRef<Leaflet.Marker | null>(null);
+  const countyBounds = useRef<Leaflet.LatLngBounds | null>(null);
   const notedIds = useRef<Set<string>>(new Set());
   const onSelectRef = useRef(onSelect);
   onSelectRef.current = onSelect;
