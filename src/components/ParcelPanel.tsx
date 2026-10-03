@@ -19,6 +19,7 @@ import {
 import { SketchDialog } from "@/components/SketchDialog";
 import { RecordCardViewer } from "@/components/RecordCardViewer";
 import { NOTE_TAGS, photosQuery, reviewsQuery, type ParcelNote } from "@/lib/notes";
+import { obxfQuery } from "@/lib/obxf";
 import { cn } from "@/lib/utils";
 import { enqueue, isNetworkError } from "@/lib/offline-queue";
 
@@ -109,6 +110,42 @@ function ReviewToggle({ parcel }: { parcel: ParcelFeature }) {
   );
 }
 
+function ObxfBreakdown({ pin, total }: { pin: string; total: number }) {
+  const { data, isLoading, isError } = useQuery({ ...obxfQuery(pin), enabled: total > 0 });
+  if (!total) return <p className="pt-1 text-xs text-muted-foreground">No outbuildings listed on record.</p>;
+  if (isLoading)
+    return (
+      <p className="flex items-center gap-2 pt-1 text-xs text-muted-foreground">
+        <Loader2 className="h-3 w-3 animate-spin" /> Reading outbuildings from record card…
+      </p>
+    );
+  if (isError || !data?.length)
+    return <p className="pt-1 text-xs text-muted-foreground">Couldn't itemize outbuildings — check the record card.</p>;
+  return (
+    <div className="mt-2 space-y-1.5">
+      <p className="font-mono text-[11px] uppercase tracking-widest text-muted-foreground">
+        {data.length} item{data.length > 1 ? "s" : ""} on record card
+      </p>
+      {data.map((it, i) => (
+        <div key={i} className="rounded-md border bg-muted/40 px-3 py-2 text-sm">
+          <div className="flex justify-between gap-2">
+            <span className="font-medium">{it.description}{it.code && <span className="ml-1 font-mono text-xs text-muted-foreground">{it.code}</span>}</span>
+            <span className="font-mono">{money(it.value)}</span>
+          </div>
+          <p className="font-mono text-xs text-muted-foreground">
+            {[
+              it.length && it.width ? `${it.length}×${it.width} ft` : null,
+              it.units ? `${it.units.toLocaleString()} ${it.length && it.width ? "sq ft" : "units"}` : null,
+              it.yearBuilt ? `Built ${it.yearBuilt}` : null,
+              it.condition != null ? `${it.condition}% good` : null,
+            ].filter(Boolean).join(" · ")}
+          </p>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 function InfoTab({ parcel }: { parcel: ParcelFeature }) {
   const p = parcel.properties;
   const [cardOpen, setCardOpen] = useState(false);
@@ -129,6 +166,7 @@ function InfoTab({ parcel }: { parcel: ParcelFeature }) {
         <Row k="Land" v={money(p.ParcelLandValue)} mono />
         <Row k="Building" v={money(p.ParcelBuildingValue)} mono />
         <Row k="Outbuildings / extras" v={money(p.ParcelObxfValue)} mono />
+        <ObxfBreakdown pin={p.Parcel} total={p.ParcelObxfValue ?? 0} />
       </section>
       <section>
         <h3 className="mb-1 font-mono text-[11px] uppercase tracking-widest text-muted-foreground">Land & deed</h3>
