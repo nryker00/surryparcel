@@ -459,7 +459,7 @@ export function ParcelMap({ notes, selected, onSelect }: Props) {
         variant={measure !== "off" ? "default" : "secondary"}
         onClick={() => { setMeasure(measure === "off" ? "distance" : "off"); setPts([]); }}
         aria-label="Measure distance or area"
-        className="absolute bottom-[9.5rem] right-2.5 z-[500] h-11 w-11 rounded-full shadow-panel"
+        className="absolute bottom-[11rem] right-2.5 z-[500] h-11 w-11 rounded-full shadow-panel"
       >
         <Ruler className="h-5 w-5" />
       </Button>
@@ -467,7 +467,7 @@ export function ParcelMap({ notes, selected, onSelect }: Props) {
         size="icon"
         onClick={() => locate(false)}
         aria-label="Zoom to my location"
-        className="absolute bottom-24 right-2.5 z-[500] h-11 w-11 rounded-full shadow-panel"
+        className="absolute bottom-[7.5rem] right-2.5 z-[500] h-11 w-11 rounded-full shadow-panel"
       >
         {locating ? <Loader2 className="h-5 w-5 animate-spin" /> : <LocateFixed className="h-5 w-5" />}
       </Button>
