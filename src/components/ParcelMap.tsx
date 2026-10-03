@@ -4,7 +4,7 @@ import "leaflet/dist/leaflet.css";
 import { LocateFixed, Loader2, Ruler, Undo2, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { featureCenter, parcelAtPoint, parcelsInBounds, structuresInBounds, SURRY_CENTER, vacantParcelsInBounds, votingDistricts, zoningCode, zoningInBounds, type ParcelFeature } from "@/lib/parcels";
+import { featureCenter, parcelAtPoint, parcelsByIds, parcelsInBounds, structuresInBounds, SURRY_CENTER, vacantParcelsInBounds, votingDistricts, zoningCode, zoningInBounds, type ParcelFeature } from "@/lib/parcels";
 import type { ParcelNote } from "@/lib/notes";
 
 const MIN_PARCEL_ZOOM = 16;
@@ -194,7 +194,32 @@ export function ParcelMap({ notes, selected, onSelect }: Props) {
           loadVacant();
         }
         if (e.layer === votingGroup) loadVoting();
+        if (e.layer === uc) loadUc();
       });
+
+      // Under construction: parcels whose record card shows "UC" (daily rolling scan).
+      const uc = L.geoJSON(undefined, {
+        style: { color: "#b91c1c", weight: 2, fillColor: "#ef4444", fillOpacity: 0.4 },
+        onEachFeature: (f: any, lyr: any) => lyr.bindTooltip(`Under construction · ${f.properties.Parcel}${f.properties.__detail ? `<br><small>${String(f.properties.__detail).replace(/</g, "&lt;")}</small>` : ""}`, { sticky: true }),
+      });
+      let ucLoadedAt = 0;
+      const loadUc = async () => {
+        if (Date.now() - ucLoadedAt < 10 * 60e3) return;
+        try {
+          const { supabase } = await import("@/integrations/supabase/client");
+          const { data, error } = await supabase.from("uc_scan").select("parcel_id, uc_detail").eq("is_uc", true).limit(2000);
+          if (error) throw error;
+          const detail = new Map((data ?? []).map((r) => [r.parcel_id, r.uc_detail]));
+          const feats = await parcelsByIds([...detail.keys()]);
+          for (const f of feats) (f.properties as any).__detail = detail.get(f.properties.Parcel);
+          uc.clearLayers();
+          uc.addData({ type: "FeatureCollection", features: feats } as any);
+          ucLoadedAt = Date.now();
+          toast(feats.length ? `${feats.length} parcels under construction` : "No under-construction parcels found yet — the scan is still running.");
+        } catch {
+          toast.error("Couldn't load under-construction parcels.");
+        }
+      };
 
       L.control
         .layers(
@@ -205,6 +230,7 @@ export function ParcelMap({ notes, selected, onSelect }: Props) {
             Zoning: zoning,
             "Voting districts": votingGroup,
             "Vacant parcels": vacant,
+            "Under construction": uc,
           },
           { position: "topright" },
         )

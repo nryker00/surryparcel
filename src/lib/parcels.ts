@@ -91,6 +91,15 @@ export async function parcelById(pin: string) {
   return f[0] ?? null;
 }
 
+export async function parcelsByIds(pins: string[]) {
+  const out: ParcelFeature[] = [];
+  for (let i = 0; i < pins.length; i += 100) {
+    const list = pins.slice(i, i + 100).map((p) => `'${esc(p)}'`).join(",");
+    out.push(...(await query({ where: `Parcel IN (${list})`, outFields: "OBJECTID,Parcel" })));
+  }
+  return out;
+}
+
 export function searchParcels(q: string) {
   const t = q.trim();
   if (!t) return Promise.resolve([]);
