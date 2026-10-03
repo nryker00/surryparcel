@@ -27,6 +27,7 @@ export async function fetchObxfItems(pin: string): Promise<ObxfItem[]> {
       .map((t) => ({ s: t.str.trim() as string, x: t.transform[4] as number, y: t.transform[5] as number }));
     const descH = toks.find((t) => t.s === "DESCRIPTION");
     const codeH = toks.find((t) => t.s === "CODE" && descH && Math.abs(t.y - descH.y) < 3 && t.x < descH.x);
+    const aybH = toks.find((t) => t.s === "AYB" && descH && Math.abs(t.y - descH.y) < 3);
     const total = toks.find((t) => t.s.includes("TOTAL OB/XF VALUE"));
     if (!descH || !total) continue;
     const left = (codeH?.x ?? descH.x - 60) - 4;
