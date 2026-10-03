@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Camera, Copy, PencilRuler, ExternalLink, Flag, ImagePlus, Loader2, Trash2, X } from "lucide-react";
+import { Camera, Copy, PencilRuler, ExternalLink, Flag, ImagePlus, Loader2, Trash2, TriangleAlert, X } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -132,6 +132,11 @@ function ObxfBreakdown({ pin, total }: { pin: string; total: number }) {
             <span className="font-medium">{it.description}{it.code && <span className="ml-1 font-mono text-xs text-muted-foreground">{it.code}</span>}</span>
             <span className="font-mono">{money(it.value)}</span>
           </div>
+          {!it.code && (
+            <p className="mt-1 flex items-center gap-1 font-mono text-[11px] font-medium uppercase tracking-wide text-red-600 dark:text-red-400">
+              <TriangleAlert className="h-3 w-3" /> No OBXF Code Added
+            </p>
+          )}
           <p className="font-mono text-xs text-muted-foreground">
             {[
               it.yearBuilt ? `Built ${it.yearBuilt}` : null,
