@@ -26,6 +26,7 @@ export function ParcelMap({ notes, selected, onSelect }: Props) {
   const structureLayer = useRef<Leaflet.LayerGroup | null>(null);
   const noteLayer = useRef<Leaflet.LayerGroup | null>(null);
   const gpsMarker = useRef<Leaflet.Marker | null>(null);
+  const countyBounds = useRef<Leaflet.LatLngBounds | null>(null);
   const notedIds = useRef<Set<string>>(new Set());
   const onSelectRef = useRef(onSelect);
   onSelectRef.current = onSelect;
@@ -60,6 +61,25 @@ export function ParcelMap({ notes, selected, onSelect }: Props) {
       let hasNavigated = false;
       map.on("movestart", () => { hasNavigated = true; });
       L.control.zoom({ position: "bottomright" }).addTo(map);
+      // "Zoom to county" button sits next to the +/- zoom buttons
+      const ZoomCountyControl = L.Control.extend({
+        onAdd() {
+          const div = L.DomUtil.create("div", "leaflet-bar leaflet-control");
+          const btn = L.DomUtil.create("a", "county-extent-btn", div);
+          btn.href = "#";
+          btn.title = "Zoom to county boundary";
+          btn.setAttribute("aria-label", "Zoom to county boundary");
+          btn.innerHTML =
+            '<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>';
+          L.DomEvent.on(btn, "click", (e) => {
+            L.DomEvent.stop(e);
+            const b = countyBounds.current;
+            if (b) map.fitBounds(b, { padding: [24, 24] });
+          });
+          return div;
+        },
+      });
+      new ZoomCountyControl({ position: "bottomright" }).addTo(map);
       const esri = (name: string) =>
         L.tileLayer(`https://server.arcgisonline.com/ArcGIS/rest/services/${name}/MapServer/tile/{z}/{y}/{x}`, {
           maxZoom: 20,
@@ -199,6 +219,7 @@ export function ParcelMap({ notes, selected, onSelect }: Props) {
             interactive: false,
             style: { color: "#f5b301", weight: 3, opacity: 0.95, fill: false, dashArray: "8 6" },
           }).addTo(map);
+          countyBounds.current = boundary.getBounds();
           if (!hasNavigated && !selectedRef.current) {
             map.fitBounds(boundary.getBounds(), { padding: [24, 24] });
           }
