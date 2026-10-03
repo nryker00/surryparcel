@@ -136,6 +136,9 @@ function ObxfBreakdown({ pin, total }: { pin: string; total: number }) {
             {[
               it.length && it.width ? `${it.length}×${it.width} ft` : null,
               it.units ? `${it.units.toLocaleString()} ${it.length && it.width ? "sq ft" : "units"}` : null,
+              it.unitPrice != null
+                ? `Unit price: ${it.unitPrice.toLocaleString("en-US", { style: "currency", currency: "USD", minimumFractionDigits: 2 })}`
+                : null,
               it.yearBuilt ? `Built ${it.yearBuilt}` : null,
               it.condition != null ? `${it.condition}% good` : null,
             ].filter(Boolean).join(" · ")}
