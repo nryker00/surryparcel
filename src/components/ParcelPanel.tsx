@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Camera, Copy, PencilRuler, ExternalLink, Flag, ImagePlus, Loader2, Trash2, TriangleAlert, X } from "lucide-react";
+import { Camera, ChevronDown, Copy, PencilRuler, ExternalLink, Flag, ImagePlus, Loader2, Trash2, TriangleAlert, X } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -112,6 +112,7 @@ function ReviewToggle({ parcel }: { parcel: ParcelFeature }) {
 
 function ObxfBreakdown({ pin, total }: { pin: string; total: number }) {
   const { data, isLoading, isError } = useQuery({ ...obxfQuery(pin), enabled: total > 0 });
+  const [open, setOpen] = useState(true);
   if (!total) return <p className="pt-1 text-xs text-muted-foreground">No outbuildings listed on record.</p>;
   if (isLoading)
     return (
@@ -123,9 +124,19 @@ function ObxfBreakdown({ pin, total }: { pin: string; total: number }) {
     return <p className="pt-1 text-xs text-muted-foreground">Couldn't itemize outbuildings — check the record card.</p>;
   return (
     <div className="mt-2 space-y-1.5">
-      <p className="font-mono text-[11px] uppercase tracking-widest text-muted-foreground">
-        {data.length} item{data.length > 1 ? "s" : ""} on record card
-      </p>
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        className="flex w-full items-center justify-between gap-2 text-left"
+        aria-expanded={open}
+      >
+        <span className="font-mono text-[11px] uppercase tracking-widest text-muted-foreground">
+          {data.length} item{data.length > 1 ? "s" : ""} on record card
+        </span>
+        <ChevronDown className={cn("h-4 w-4 text-muted-foreground transition-transform", open && "rotate-180")} />
+      </button>
+      {open && (
+        <>
       {data.map((it, i) => (
         <div key={i} className="rounded-md border bg-muted/40 px-3 py-2 text-sm">
           <div className="flex justify-between gap-2">
@@ -142,8 +153,10 @@ function ObxfBreakdown({ pin, total }: { pin: string; total: number }) {
               it.yearBuilt ? `Built ${it.yearBuilt}` : null,
             ].filter(Boolean).join(" · ")}
           </p>
-        </div>
-      ))}
+          </div>
+        ))}
+        </>
+      )}
     </div>
   );
 }
