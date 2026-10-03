@@ -47,11 +47,15 @@ export async function fetchObxfItems(pin: string): Promise<ObxfItem[]> {
       while (i < rest.length && !isNum(rest[i]!)) desc.push(rest[i++]!);
       const nums = rest.slice(i).filter(isNum).map(num);
       if (!desc.length || nums.length < 3) continue;
-      const g = (k: number) => (nums[k] ?? null);
+      // AYB is located by its header's x-position, not by column index —
+      // blank leading columns (COUNT, LTH, WTH) shift the numeric sequence.
+      const aybTok = aybH
+        ? row.find((t) => Math.abs(t.x - aybH.x) < 8 && /^\d{4}$/.test(t.s))
+        : undefined;
       items.push({
         code,
         description: desc.join(" "),
-        yearBuilt: g(5),
+        yearBuilt: aybTok ? Number(aybTok.s) : null,
         value: nums[nums.length - 1]!,
       });
     }
