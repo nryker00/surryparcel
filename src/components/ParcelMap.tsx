@@ -4,7 +4,7 @@ import "leaflet/dist/leaflet.css";
 import { LocateFixed, Loader2, Ruler, Undo2, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { featureCenter, parcelAtPoint, parcelsInBounds, structuresInBounds, SURRY_CENTER, type ParcelFeature } from "@/lib/parcels";
+import { featureCenter, parcelAtPoint, parcelsInBounds, structuresInBounds, SURRY_CENTER, vacantParcelsInBounds, votingDistricts, zoningCode, zoningInBounds, type ParcelFeature } from "@/lib/parcels";
 import type { ParcelNote } from "@/lib/notes";
 
 const MIN_PARCEL_ZOOM = 16;
@@ -84,10 +84,108 @@ export function ParcelMap({ notes, selected, onSelect }: Props) {
           }).addTo(pinLabels);
         }
       };
+      // Overlay layers
+      const zoningPalette = ["#e11d48", "#2563eb", "#16a34a", "#9333ea", "#ea580c", "#0891b2", "#ca8a04", "#db2777", "#4f46e5", "#65a30d"];
+      const zoneColor = (code: string) => {
+        let h = 0;
+        for (const ch of code) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+        return zoningPalette[h % zoningPalette.length]!;
+      };
+      const zoning = L.geoJSON(undefined, {
+        style: (f) => {
+          const c = zoneColor(zoningCode((f?.properties as any) ?? {}));
+          return { color: c, weight: 1.5, fillColor: c, fillOpacity: 0.22 };
+        },
+        onEachFeature: (f, layer) => {
+          const p = (f.properties ?? {}) as Record<string, any>;
+          const name = p.ZONING_NAME ?? p["ZONING NAME"] ?? p.ZONING_NAM ?? "";
+          const muni = p.MUNICIPALITY ? ` · ${p.MUNICIPALITY}` : "";
+          layer.bindTooltip(`${zoningCode(p) || "Zoning"}${name ? ` — ${name}` : ""}${muni}`, { sticky: true });
+        },
+      });
+      const voting = L.geoJSON(undefined, {
+        interactive: false,
+        style: { color: "#7c3aed", weight: 2.5, fillOpacity: 0, dashArray: "4 4" },
+      });
+      const votingLabels = L.layerGroup();
+      const vacant = L.geoJSON(undefined, {
+        interactive: false,
+        style: { color: "#d97706", weight: 1.5, fillColor: "#f59e0b", fillOpacity: 0.35 },
+      });
+      const votingGroup = L.layerGroup([voting, votingLabels]);
+      let votingLoaded = false;
+      const loadVoting = async () => {
+        if (votingLoaded) return;
+        try {
+          const feats = await votingDistricts();
+          voting.addData({ type: "FeatureCollection", features: feats } as any);
+          for (const f of feats) {
+            const c = featureCenter(f as any);
+            const name = f.properties.PRECINCT_N;
+            if (!c || !name) continue;
+            L.marker(c as any, {
+              interactive: false,
+              icon: L.divIcon({ className: "voting-label", html: `<span>${String(name)}</span>`, iconSize: [0, 0] }),
+            }).addTo(votingLabels);
+          }
+          votingLoaded = true;
+        } catch {
+          toast.error("Couldn't load voting districts.");
+        }
+      };
+      let zReq = 0;
+      const loadZoning = async () => {
+        if (!map.hasLayer(zoning)) return;
+        const b = map.getBounds();
+        const z = map.getZoom();
+        const offset = z >= 16 ? 0.00001 : z >= 14 ? 0.00005 : 0.0002;
+        const id = ++zReq;
+        try {
+          const feats = await zoningInBounds(b.getWest(), b.getSouth(), b.getEast(), b.getNorth(), offset);
+          if (id !== zReq) return;
+          zoning.clearLayers();
+          zoning.addData({ type: "FeatureCollection", features: feats } as any);
+          zoning.bringToBack();
+        } catch {
+          toast.error("Couldn't load zoning.");
+        }
+      };
+      let vReq = 0;
+      const loadVacant = async () => {
+        if (!map.hasLayer(vacant)) return;
+        if (map.getZoom() < 15) { vacant.clearLayers(); return; }
+        const b = map.getBounds();
+        const id = ++vReq;
+        try {
+          const feats = await vacantParcelsInBounds(b.getWest(), b.getSouth(), b.getEast(), b.getNorth());
+          if (id !== vReq) return;
+          vacant.clearLayers();
+          vacant.addData({ type: "FeatureCollection", features: feats } as any);
+        } catch {
+          toast.error("Couldn't load vacant parcels.");
+        }
+      };
+      map.on("moveend", loadZoning);
+      map.on("moveend", loadVacant);
+      map.on("overlayadd", (e: any) => {
+        if (e.layer === zoning) loadZoning();
+        if (e.layer === vacant) {
+          if (map.getZoom() < 15) toast("Zoom in closer to see vacant parcels.");
+          loadVacant();
+        }
+        if (e.layer === votingGroup) loadVoting();
+      });
+
       L.control
         .layers(
           { Satellite: sat, Street: esri("World_Street_Map"), Topographic: esri("World_Topo_Map") },
-          { "Parcel numbers": pinLabels, "Structure addresses": structures },
+          {
+            "Parcel numbers": pinLabels,
+            "Structure addresses": structures,
+            Zoning: zoning,
+            "Voting districts": votingGroup,
+            "Vacant parcels": vacant,
+          },
           { position: "topright" },
         )
         .addTo(map);
