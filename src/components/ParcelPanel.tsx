@@ -153,7 +153,8 @@ function ObxfBreakdown({ pin, total }: { pin: string; total: number }) {
               it.yearBuilt ? `Built ${it.yearBuilt}` : null,
             ].filter(Boolean).join(" · ")}
           </p>
-        </div>
+          </div>
+        ))}
         </>
       )}
     </div>
