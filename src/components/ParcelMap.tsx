@@ -97,7 +97,7 @@ export function ParcelMap({ notes, selected, onSelect }: Props) {
           return { color: c, weight: 1.5, fillColor: c, fillOpacity: 0.22 };
         },
         onEachFeature: (f, layer) => {
-          const p = (f.properties ?? {}) as Record<string, any>;
+          const p: any = f.properties ?? {};
           const name = p.ZONING_NAME ?? p["ZONING NAME"] ?? p.ZONING_NAM ?? "";
           const muni = p.MUNICIPALITY ? ` · ${p.MUNICIPALITY}` : "";
           layer.bindTooltip(`${zoningCode(p) || "Zoning"}${name ? ` — ${name}` : ""}${muni}`, { sticky: true });
