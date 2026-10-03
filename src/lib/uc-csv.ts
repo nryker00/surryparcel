@@ -20,10 +20,10 @@ function splitRow(line: string): string[] {
 export function parseUcCsv(text: string): { pin: string; detail: string | null }[] {
   const lines = text.replace(/^\uFEFF/, "").split(/\r?\n/).filter((l) => l.trim());
   if (!lines.length) return [];
-  const first = splitRow(lines[0]);
+  const first = splitRow(lines[0] ?? "");
   const head = first.map((h) => h.toLowerCase().replace(/[^a-z]/g, ""));
   let col = head.findIndex((h) => ["parcel", "pin", "parcelid", "parcelnumber", "parcelno"].includes(h));
-  const hasHeader = col >= 0 || !/\d{6,}/.test(lines[0]);
+  const hasHeader = col >= 0 || !/\d{6,}/.test(lines[0] ?? "");
   if (col < 0) col = 0;
   const names = hasHeader ? first : [];
   const seen = new Map<string, string | null>();
