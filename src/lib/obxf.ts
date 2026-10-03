@@ -57,14 +57,14 @@ export async function fetchObxfItems(pin: string): Promise<ObxfItem[]> {
       items.push({
         code,
         description: desc.join(" "),
-        count: g(0),
-        length: g(1),
-        width: g(2),
-        units: g(3),
-        unitPrice: g(4),
-        yearBuilt: g(6),
-        effYear: g(7),
-        condition: nums.length >= 10 ? nums[nums.length - 2]! : null,
+        count: null,
+        length: g(0),
+        width: g(1),
+        units: g(2),
+        unitPrice: g(3),
+        yearBuilt: g(5),
+        effYear: g(6),
+        condition: nums.length >= 8 ? nums[nums.length - 2]! : null,
         value: nums[nums.length - 1]!,
       });
     }
