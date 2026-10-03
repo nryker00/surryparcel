@@ -11,7 +11,7 @@ export function AppHeader() {
     "inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-semibold text-ink-foreground/75 transition-colors hover:text-ink-foreground";
   return (
     <header className="z-[1000] flex h-14 shrink-0 items-center justify-between gap-2 bg-ink px-3 text-ink-foreground sm:px-5">
-      <div className="flex items-center gap-2 font-display text-base font-extrabold tracking-tight">
+      <div className="flex items-center gap-2 font-display text-sm font-extrabold tracking-tight sm:text-base">
         <img
           src={surrySeal}
           alt="Seal of Surry County, North Carolina"
