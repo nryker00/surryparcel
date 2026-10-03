@@ -151,6 +151,20 @@ function InfoTab({ parcel }: { parcel: ParcelFeature }) {
           <ExternalLink className="h-4 w-4" /> View property record card
         </Button>
         <RecordCardViewer pin={p.Parcel} open={cardOpen} onOpenChange={setCardOpen} />
+        <Button
+          variant="outline"
+          className="w-full"
+          onClick={() => {
+            const c = featureCenter(parcel);
+            const addr = propertyAddress(p);
+            const url = c
+              ? `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${c[0]},${c[1]}`
+              : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${addr ?? ""} Surry County NC`)}`;
+            window.open(url, "_blank", "noopener");
+          }}
+        >
+          <ExternalLink className="h-4 w-4" /> Open Street View
+        </Button>
         <div className="grid grid-cols-2 gap-2">
           <Button variant="outline" size="sm" onClick={() => window.open(COUNTY_TAX_BILL_URL, "_blank", "noopener")}>
             Tax bills
