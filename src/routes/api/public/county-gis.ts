@@ -5,6 +5,9 @@ import { createFileRoute } from "@tanstack/react-router";
 const TARGETS: Record<string, string> = {
   parcels: "https://gis.co.surry.nc.us/arcgis/rest/services/Parcels/MapServer/0/query",
   structures: "https://gis.co.surry.nc.us/arcgis/rest/services/Website_Map/MapServer/1/query",
+  voting: "https://gis.co.surry.nc.us/arcgis/rest/services/VotingDistricts/MapServer/0/query",
+  zoning_county: "https://gis.co.surry.nc.us/arcgis/rest/services/Website_Map/MapServer/52/query",
+  zoning_muni: "https://gis.co.surry.nc.us/arcgis/rest/services/Website_Map/MapServer/51/query",
 };
 
 export const Route = createFileRoute("/api/public/county-gis")({
