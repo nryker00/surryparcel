@@ -14,6 +14,36 @@ export type Database = {
   }
   public: {
     Tables: {
+      parcel_history: {
+        Row: {
+          created_at: string
+          id: string
+          kind: string
+          parcel_address: string | null
+          parcel_id: string
+          parcel_owner: string | null
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          kind: string
+          parcel_address?: string | null
+          parcel_id: string
+          parcel_owner?: string | null
+          user_id?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          kind?: string
+          parcel_address?: string | null
+          parcel_id?: string
+          parcel_owner?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
       parcel_notes: {
         Row: {
           body: string
