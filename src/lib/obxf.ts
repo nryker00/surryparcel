@@ -3,14 +3,7 @@ import { recordCardUrl } from "@/lib/parcels";
 export type ObxfItem = {
   code: string;
   description: string;
-  count: number | null;
-  length: number | null;
-  width: number | null;
-  units: number | null;
-  unitPrice: number | null;
   yearBuilt: number | null;
-  effYear: number | null;
-  condition: number | null;
   value: number;
 };
 
