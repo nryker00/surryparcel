@@ -154,7 +154,8 @@ function ObxfBreakdown({ pin, total }: { pin: string; total: number }) {
             ].filter(Boolean).join(" · ")}
           </p>
         </div>
-      ))}
+        </>
+      )}
     </div>
   );
 }
