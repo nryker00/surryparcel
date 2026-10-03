@@ -162,3 +162,54 @@ export async function structuresInBounds(w: number, s: number, e: number, n: num
   const j = await r.json();
   return j.features ?? [];
 }
+
+// Overlay layers: voting districts, zoning (county + municipal), vacant parcels
+const GIS = "https://gis.co.surry.nc.us/arcgis/rest/services";
+const OVERLAY_URLS = {
+  voting: `${GIS}/VotingDistricts/MapServer/0/query`,
+  zoning_county: `${GIS}/Website_Map/MapServer/52/query`,
+  zoning_muni: `${GIS}/Website_Map/MapServer/51/query`,
+} as const;
+export type GenericFeature = { type: "Feature"; geometry: any; properties: any };
+
+async function overlayQuery(layer: CountyLayer, url: string, params: Record<string, string>): Promise<GenericFeature[]> {
+  const sp = new URLSearchParams({ outSR: "4326", f: "geojson", where: "1=1", outFields: "*", ...params });
+  const r = await countyFetch(url, layer, sp.toString());
+  if (!r.ok) throw new Error(layer);
+  const j = await r.json();
+  if (j.error) throw new Error(j.error.message);
+  return j.features ?? [];
+}
+const envelope = (w: number, s: number, e: number, n: number) => ({
+  geometry: `${w},${s},${e},${n}`,
+  geometryType: "esriGeometryEnvelope",
+  inSR: "4326",
+  spatialRel: "esriSpatialRelIntersects",
+});
+
+export function votingDistricts() {
+  return overlayQuery("voting", OVERLAY_URLS.voting, { maxAllowableOffset: "0.0002" });
+}
+
+export async function zoningInBounds(w: number, s: number, e: number, n: number, offset: number) {
+  const p = { ...envelope(w, s, e, n), maxAllowableOffset: String(offset), resultRecordCount: "2000" };
+  const [c, m] = await Promise.all([
+    overlayQuery("zoning_county", OVERLAY_URLS.zoning_county, p),
+    overlayQuery("zoning_muni", OVERLAY_URLS.zoning_muni, p).catch(() => []),
+  ]);
+  return [...c, ...m];
+}
+
+export function vacantParcelsInBounds(w: number, s: number, e: number, n: number) {
+  return overlayQuery("parcels", PARCEL_QUERY_URL, {
+    ...envelope(w, s, e, n),
+    where: "ParcelBuildingValue = 0 OR ParcelBuildingValue IS NULL",
+    outFields: "OBJECTID,Parcel",
+    resultRecordCount: "1000",
+  });
+}
+
+export function zoningCode(p: any): string {
+  const v = p?.ZONING ?? p?.DISTRICT ?? "";
+  return String(v).trim();
+}
