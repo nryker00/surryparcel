@@ -176,27 +176,6 @@ export type Database = {
         }
         Relationships: []
       }
-      uc_scan_meta: {
-        Row: {
-          cron_token: string
-          id: number
-          last_seeded_at: string | null
-          seed_offset: number
-        }
-        Insert: {
-          cron_token?: string
-          id?: number
-          last_seeded_at?: string | null
-          seed_offset?: number
-        }
-        Update: {
-          cron_token?: string
-          id?: number
-          last_seeded_at?: string | null
-          seed_offset?: number
-        }
-        Relationships: []
-      }
     }
     Views: {
       [_ in never]: never
