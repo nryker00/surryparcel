@@ -146,6 +146,11 @@
   color: var(--foreground) !important;
   border-color: var(--border) !important;
 }
+.county-extent-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
 .gps-dot {
   width: 18px;
   height: 18px;
