@@ -1,5 +1,4 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { authenticateCronRequest } from "@/integrations/supabase/cron-auth";
 
 // Rolling "under construction" scanner. Called once a minute by the scheduler;
 // each call checks PER_CALL record cards, one every PACE_MS (gentle on the county).
@@ -27,13 +26,13 @@ export const Route = createFileRoute("/api/public/hooks/uc-scan")({
   server: {
     handlers: {
       POST: async ({ request }) => {
-        const denied = await authenticateCronRequest(request);
-        if (denied) return denied;
         const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
+        const { data: meta } = await db.from("uc_scan_meta").select("*").eq("id", 1).single();
+        const token = /^Bearer (\S+)$/.exec(request.headers.get("authorization") ?? "")?.[1];
+        if (!meta || !token || token !== meta.cron_token) return new Response("Unauthorized", { status: 401 });
         const { extractText, getDocumentProxy } = await import("unpdf");
 
         // 1) Refresh the list of built parcels (one 1000-row page per call).
-        const { data: meta } = await db.from("uc_scan_meta").select("*").eq("id", 1).single();
         const stale = !meta?.last_seeded_at || Date.now() - new Date(meta.last_seeded_at).getTime() > RESEED_HOURS * 3600e3;
         if (meta && (stale || meta.seed_offset > 0)) {
           const qs = new URLSearchParams({
