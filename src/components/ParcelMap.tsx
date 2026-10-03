@@ -219,6 +219,7 @@ export function ParcelMap({ notes, selected, onSelect }: Props) {
             interactive: false,
             style: { color: "#f5b301", weight: 3, opacity: 0.95, fill: false, dashArray: "8 6" },
           }).addTo(map);
+          countyBounds.current = boundary.getBounds();
           if (!hasNavigated && !selectedRef.current) {
             map.fitBounds(boundary.getBounds(), { padding: [24, 24] });
           }
