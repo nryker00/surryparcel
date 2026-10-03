@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Camera, Copy, PencilRuler, ExternalLink, Flag, ImagePlus, Loader2, Trash2, X } from "lucide-react";
+import { Camera, Copy, PencilRuler, ExternalLink, Flag, ImagePlus, Loader2, Trash2, TriangleAlert, X } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
