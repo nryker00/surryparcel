@@ -31,13 +31,18 @@ export async function fetchObxfItems(pin: string): Promise<ObxfItem[]> {
     const total = toks.find((t) => t.s.includes("TOTAL OB/XF VALUE"));
     if (!descH || !total) continue;
     const left = (codeH?.x ?? descH.x - 60) - 4;
-    const rows = new Map<number, typeof toks>();
-    for (const t of toks) {
-      if (t.y >= descH.y - 2 || t.y <= total.y + 2 || t.x < left) continue;
-      const key = Math.round(t.y / 3);
-      rows.set(key, [...(rows.get(key) ?? []), t]);
+    // Cluster by vertical proximity: descriptions are sometimes printed a few
+    // px above their numbers on the same line, so fixed buckets split them.
+    const tableToks = toks
+      .filter((t) => t.y < descH.y - 2 && t.y > total.y + 2 && t.x >= left)
+      .sort((a, b) => b.y - a.y);
+    const rows: (typeof toks)[] = [];
+    for (const t of tableToks) {
+      const cur = rows[rows.length - 1];
+      if (cur && Math.abs(cur[cur.length - 1]!.y - t.y) <= 6) cur.push(t);
+      else rows.push([t]);
     }
-    for (const row of [...rows.values()]) {
+    for (const row of rows) {
       row.sort((a, b) => a.x - b.x);
       const words = row.flatMap((t) => t.s.split(/\s+/).map((s) => ({ s, x: t.x })));
       const code = words.filter((w) => w.x < descH.x - 4).map((w) => w.s).join(" ");
