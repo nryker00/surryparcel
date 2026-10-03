@@ -27,6 +27,7 @@ export async function fetchObxfItems(pin: string): Promise<ObxfItem[]> {
       .map((t) => ({ s: t.str.trim() as string, x: t.transform[4] as number, y: t.transform[5] as number }));
     const descH = toks.find((t) => t.s === "DESCRIPTION");
     const codeH = toks.find((t) => t.s === "CODE" && descH && Math.abs(t.y - descH.y) < 3 && t.x < descH.x);
+    const aybH = toks.find((t) => t.s === "AYB" && descH && Math.abs(t.y - descH.y) < 3);
     const total = toks.find((t) => t.s.includes("TOTAL OB/XF VALUE"));
     if (!descH || !total) continue;
     const left = (codeH?.x ?? descH.x - 60) - 4;
@@ -46,11 +47,15 @@ export async function fetchObxfItems(pin: string): Promise<ObxfItem[]> {
       while (i < rest.length && !isNum(rest[i]!)) desc.push(rest[i++]!);
       const nums = rest.slice(i).filter(isNum).map(num);
       if (!desc.length || nums.length < 3) continue;
-      const g = (k: number) => (nums[k] ?? null);
+      // AYB is located by its header's x-position, not by column index —
+      // blank leading columns (COUNT, LTH, WTH) shift the numeric sequence.
+      const aybTok = aybH
+        ? row.find((t) => Math.abs(t.x - aybH.x) < 8 && /^\d{4}$/.test(t.s))
+        : undefined;
       items.push({
         code,
         description: desc.join(" "),
-        yearBuilt: g(5),
+        yearBuilt: aybTok ? Number(aybTok.s) : null,
         value: nums[nums.length - 1]!,
       });
     }
