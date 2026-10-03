@@ -8,6 +8,7 @@ import { AppHeader } from "@/components/AppHeader";
 import { ParcelMap } from "@/components/ParcelMap";
 import { ParcelPanel } from "@/components/ParcelPanel";
 import { ParcelSearch } from "@/components/ParcelSearch";
+import { UcUpload } from "@/components/UcUpload";
 import { notesQuery } from "@/lib/notes";
 import { parcelById, type ParcelFeature } from "@/lib/parcels";
 
@@ -59,6 +60,9 @@ function MapPage() {
           <ParcelMap notes={notes} selected={selected} onSelect={select} />
           <div className="absolute left-3 right-14 top-3 z-[600] sm:right-auto sm:w-96">
             <ParcelSearch onPick={(f) => select(f, "search")} />
+          </div>
+          <div className="absolute bottom-8 left-3 z-[600]">
+            <UcUpload />
           </div>
         </div>
         {selected && (

@@ -197,7 +197,7 @@ export function ParcelMap({ notes, selected, onSelect }: Props) {
         if (e.layer === uc) loadUc();
       });
 
-      // Under construction: parcels whose record card shows "UC" (daily rolling scan).
+      // Under construction: parcels from the uploaded UC CSV list.
       const uc = L.geoJSON(undefined, {
         style: { color: "#b91c1c", weight: 2, fillColor: "#ef4444", fillOpacity: 0.4 },
         onEachFeature: (f: any, lyr: any) => lyr.bindTooltip(`Under construction · ${f.properties.Parcel}${f.properties.__detail ? `<br><small>${String(f.properties.__detail).replace(/</g, "&lt;")}</small>` : ""}`, { sticky: true }),
@@ -207,7 +207,7 @@ export function ParcelMap({ notes, selected, onSelect }: Props) {
         if (Date.now() - ucLoadedAt < 10 * 60e3) return;
         try {
           const { supabase } = await import("@/integrations/supabase/client");
-          const { data, error } = await supabase.from("uc_scan").select("parcel_id, uc_detail").eq("is_uc", true).limit(2000);
+          const { data, error } = await supabase.from("uc_scan").select("parcel_id, uc_detail").eq("is_uc", true).limit(5000);
           if (error) throw error;
           const detail = new Map((data ?? []).map((r) => [r.parcel_id, r.uc_detail]));
           const feats = await parcelsByIds([...detail.keys()]);
@@ -215,11 +215,15 @@ export function ParcelMap({ notes, selected, onSelect }: Props) {
           uc.clearLayers();
           uc.addData({ type: "FeatureCollection", features: feats } as any);
           ucLoadedAt = Date.now();
-          toast(feats.length ? `${feats.length} parcels under construction` : "No under-construction parcels found yet — the scan is still running.");
+          toast(feats.length ? `${feats.length} parcels under construction` : "No under-construction list uploaded yet.");
         } catch {
           toast.error("Couldn't load under-construction parcels.");
         }
       };
+      window.addEventListener("uc-updated", () => {
+        ucLoadedAt = 0;
+        if (map.hasLayer(uc)) loadUc();
+      });
 
       L.control
         .layers(
