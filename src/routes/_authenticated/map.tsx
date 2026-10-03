@@ -1,5 +1,6 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { logHistory, type HistoryKind } from "@/lib/history";
 import { useEffect, useState } from "react";
 import { z } from "zod";
 import { toast } from "sonner";
@@ -28,6 +29,7 @@ export const Route = createFileRoute("/_authenticated/map")({
 function MapPage() {
   const { parcel: pin } = Route.useSearch();
   const navigate = useNavigate({ from: "/map" });
+  const qc = useQueryClient();
   const { data: notes = [] } = useQuery(notesQuery);
   const [selected, setSelected] = useState<ParcelFeature | null>(null);
 
@@ -39,9 +41,14 @@ function MapPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pin]);
 
-  const select = (f: ParcelFeature | null) => {
+  const select = (f: ParcelFeature | null, kind: HistoryKind = "select") => {
     setSelected(f);
     navigate({ search: f ? { parcel: f.properties.Parcel } : {}, replace: true });
+    if (f && f.properties.Parcel !== selected?.properties.Parcel) {
+      logHistory(f, kind)
+        .then(() => qc.invalidateQueries({ queryKey: ["history"] }))
+        .catch(() => {});
+    }
   };
 
   return (
@@ -51,7 +58,7 @@ function MapPage() {
         <div className="relative min-w-0 flex-1">
           <ParcelMap notes={notes} selected={selected} onSelect={select} />
           <div className="absolute left-3 right-14 top-3 z-[600] sm:right-auto sm:w-96">
-            <ParcelSearch onPick={select} />
+            <ParcelSearch onPick={(f) => select(f, "search")} />
           </div>
         </div>
         {selected && (

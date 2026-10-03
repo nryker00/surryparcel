@@ -2,7 +2,7 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { TracyRunDialog } from "@/components/TracyRunDialog";
 import { AsphaltCatcherDialog } from "@/components/AsphaltCatcherDialog";
-import { LogOut, Map as MapIcon, NotebookPen } from "lucide-react";
+import { History, LogOut, Map as MapIcon, NotebookPen } from "lucide-react";
 import surrySeal from "@/assets/surry-seal.png";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -58,6 +58,9 @@ export function AppHeader() {
         </Link>
         <Link to="/notes" className={tab} activeProps={{ className: "bg-ink-foreground/15 !text-ink-foreground" }}>
           <NotebookPen className="h-4 w-4" /> Notes
+        </Link>
+        <Link to="/history" className={tab} activeProps={{ className: "bg-ink-foreground/15 !text-ink-foreground" }}>
+          <History className="h-4 w-4" /> <span className="hidden sm:inline">History</span>
         </Link>
         <Button
           variant="ghost"
