@@ -140,6 +140,60 @@ export type Database = {
         }
         Relationships: []
       }
+      uc_scan: {
+        Row: {
+          card_count: number | null
+          checked_at: string | null
+          is_uc: boolean
+          last_error: string | null
+          lat: number | null
+          lng: number | null
+          parcel_id: string
+          seen_at: string
+          uc_detail: string | null
+        }
+        Insert: {
+          card_count?: number | null
+          checked_at?: string | null
+          is_uc?: boolean
+          last_error?: string | null
+          lat?: number | null
+          lng?: number | null
+          parcel_id: string
+          seen_at?: string
+          uc_detail?: string | null
+        }
+        Update: {
+          card_count?: number | null
+          checked_at?: string | null
+          is_uc?: boolean
+          last_error?: string | null
+          lat?: number | null
+          lng?: number | null
+          parcel_id?: string
+          seen_at?: string
+          uc_detail?: string | null
+        }
+        Relationships: []
+      }
+      uc_scan_meta: {
+        Row: {
+          id: number
+          last_seeded_at: string | null
+          seed_offset: number
+        }
+        Insert: {
+          id?: number
+          last_seeded_at?: string | null
+          seed_offset?: number
+        }
+        Update: {
+          id?: number
+          last_seeded_at?: string | null
+          seed_offset?: number
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
