@@ -179,6 +179,18 @@
   border-radius: 3px;
   pointer-events: none;
 }
+.voting-label span {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  white-space: nowrap;
+  font-size: 11px;
+  font-weight: 700;
+  color: #5b21b6;
+  background: color-mix(in oklab, var(--card) 85%, transparent);
+  padding: 1px 5px;
+  border-radius: 4px;
+  pointer-events: none;
+}
 
 /* Keep Leaflet pane z-indexes inside the map so dialogs/menus render above it */
 .leaflet-container { isolation: isolate; }
