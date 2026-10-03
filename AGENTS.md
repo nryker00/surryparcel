@@ -13,4 +13,4 @@
 - Notes and photos are per-user private (RLS on user_id, storage paths prefixed with user id) — team members never see each other's data.
 - County PDFs/data that browsers may block are relayed through `/api/public/*` routes and the record card renders in-app via pdf.js (v4 for browser compatibility) — desktop browsers/extensions block the county site and sandboxed PDF tabs.
 - `.leaflet-container` uses `isolation: isolate` and dialogs use z-[1100] — Leaflet panes (z 400–1000) otherwise cover overlays.
-- Under-construction status is scanned server-side by `/api/public/hooks/uc-scan` (cron each minute, cards paced 10s apart) into shared `uc_scan`, authenticated by a DB-stored token in `uc_scan_meta` — county cards can't be bulk-queried client-side.
+- Under-construction parcels come from a team-uploaded CSV that replaces the shared `uc_scan` list (any signed-in user may write) — the per-minute card scanner was removed to save backend usage.
