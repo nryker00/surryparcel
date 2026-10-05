@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Camera, ChevronDown, Copy, PencilRuler, ExternalLink, Flag, ImagePlus, Loader2, Trash2, TriangleAlert, X } from "lucide-react";
+import { Camera, ChevronDown, Copy, Download, PencilRuler, ExternalLink, Flag, ImagePlus, Loader2, Trash2, TriangleAlert, X } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -396,6 +396,33 @@ function PhotosTab({ parcelId }: { parcelId: string }) {
     qc.invalidateQueries({ queryKey: ["photos"] });
   };
 
+  const [downloading, setDownloading] = useState<string | null>(null);
+  const download = async (ph: { id: string; storage_path: string; url?: string | null | undefined }) => {
+    setDownloading(ph.id);
+    try {
+      // Fetch the file as a blob so the browser saves it instead of opening it.
+      const res = await fetch(ph.url!);
+      if (!res.ok) throw new Error("Download failed");
+      const blob = await res.blob();
+      const ext = ph.storage_path.split(".").pop() || "jpg";
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = `parcel-${parcelId}-${ph.id.slice(0, 8)}.${ext}`;
+      a.click();
+      URL.revokeObjectURL(a.href);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Download failed");
+    } finally {
+      setDownloading(null);
+    }
+  };
+
+  const downloadAll = async () => {
+    for (const ph of photos) {
+      if (ph.url) await download(ph);
+    }
+  };
+
   return (
     <div className="space-y-3 pt-2">
       <input ref={input} type="file" accept="image/*" multiple className="hidden" onChange={(e) => upload(e.target.files)} />
@@ -414,11 +441,16 @@ function PhotosTab({ parcelId }: { parcelId: string }) {
       <SketchDialog open={sketching} onOpenChange={setSketching} parcelId={parcelId} onSave={(f) => upload([f])} />
       {isLoading && <p className="text-sm text-muted-foreground">Loading photos…</p>}
       {!isLoading && photos.length === 0 && <p className="text-sm text-muted-foreground">No photos yet.</p>}
+      {photos.length > 1 && (
+        <Button variant="outline" size="sm" className="w-full" onClick={downloadAll} disabled={downloading !== null}>
+          {downloading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Download className="h-3.5 w-3.5" />} Download all ({photos.length})
+        </Button>
+      )}
       <div className="grid grid-cols-2 gap-2">
         {photos.map((ph) => (
           <div key={ph.id} className="group relative aspect-square overflow-hidden rounded-md border bg-muted">
             {ph.url && (
-              <button className="h-full w-full" onClick={() => setViewing(ph.url!)}>
+              <button className="h-full w-full" onClick={() => setViewing(ph.id)}>
                 <img src={ph.url} alt="Parcel photo" className="h-full w-full object-cover" loading="lazy" />
               </button>
             )}
@@ -429,14 +461,36 @@ function PhotosTab({ parcelId }: { parcelId: string }) {
             >
               <Trash2 className="h-3.5 w-3.5" />
             </button>
+            <button
+              onClick={() => download(ph)}
+              disabled={downloading === ph.id}
+              aria-label="Download photo"
+              className="absolute bottom-1 right-1 rounded bg-card/90 p-1 text-muted-foreground hover:text-primary"
+            >
+              {downloading === ph.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Download className="h-3.5 w-3.5" />}
+            </button>
           </div>
         ))}
       </div>
-      {viewing && (
-        <button className="fixed inset-0 z-[2000] grid place-items-center bg-ink/90 p-4" onClick={() => setViewing(null)}>
-          <img src={viewing} alt="Parcel photo full size" className="max-h-full max-w-full rounded" />
-        </button>
-      )}
+      {viewing && (() => {
+        const ph = photos.find((x) => x.id === viewing);
+        if (!ph?.url) return null;
+        return (
+          <div className="fixed inset-0 z-[2000] grid place-items-center bg-ink/90 p-4" onClick={() => setViewing(null)}>
+            <img src={ph.url} alt="Parcel photo full size" className="max-h-full max-w-full rounded" />
+            <button
+              onClick={(e) => {
+                e.stopPropagation();
+                download(ph);
+              }}
+              aria-label="Download photo"
+              className="absolute bottom-6 right-6 flex items-center gap-2 rounded-md bg-card px-3 py-2 text-sm font-medium text-foreground shadow"
+            >
+              {downloading === ph.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />} Download
+            </button>
+          </div>
+        );
+      })()}
     </div>
   );
 }
