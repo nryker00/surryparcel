@@ -251,7 +251,10 @@ export function ParcelMap({ notes, selected, onSelect }: Props) {
           }).addTo(map);
           countyBounds.current = boundary.getBounds();
           if (!hasNavigated && !selectedRef.current) {
-            map.fitBounds(boundary.getBounds(), { padding: [24, 24] });
+            // Phones open on a slightly tighter view of the county.
+            const tight = window.matchMedia("(max-width: 767px)").matches;
+            const fit = tight ? boundary.getBounds().pad(-0.25) : boundary.getBounds();
+            map.fitBounds(fit, { padding: [24, 24] });
           }
         })
         .catch(() => {});

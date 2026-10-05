@@ -61,7 +61,7 @@ function MapPage() {
           <div className="absolute left-3 right-14 top-3 z-[600] sm:right-auto sm:w-96">
             <ParcelSearch onPick={(f) => select(f, "search")} />
           </div>
-          <div className="absolute bottom-8 left-3 z-[600]">
+          <div className="absolute bottom-8 left-3 z-[600] hidden md:block">
             <UcUpload />
           </div>
         </div>
