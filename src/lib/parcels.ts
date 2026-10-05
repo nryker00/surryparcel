@@ -53,7 +53,15 @@ type FC = { type: "FeatureCollection"; features: ParcelFeature[] };
 
 async function query(params: Record<string, string>): Promise<ParcelFeature[]> {
   const sp = new URLSearchParams({ outSR: "4326", f: "geojson", ...params });
-  const res = await countyFetch(PARCEL_QUERY_URL, "parcels", sp.toString());
+  let res = await countyFetch(PARCEL_QUERY_URL, "parcels", sp.toString());
+  if (!res.ok && (res.status === 414 || res.status === 400)) {
+    // URL too long for the county server — retry as a POST body.
+    res = await fetch(PARCEL_QUERY_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: sp.toString(),
+    });
+  }
   if (!res.ok) throw new Error(`County GIS request failed (${res.status})`);
   const json = (await res.json()) as FC & { error?: { message: string } };
   if (json.error) throw new Error(json.error.message);
@@ -93,8 +101,9 @@ export async function parcelById(pin: string) {
 
 export async function parcelsByIds(pins: string[]) {
   const out: ParcelFeature[] = [];
-  for (let i = 0; i < pins.length; i += 100) {
-    const list = pins.slice(i, i + 100).map((p) => `'${esc(p)}'`).join(",");
+  // Batches of 40 keep the GET URL under the county server's ~1000-char limit.
+  for (let i = 0; i < pins.length; i += 40) {
+    const list = pins.slice(i, i + 40).map((p) => `'${esc(p)}'`).join(",");
     out.push(...(await query({ where: `Parcel IN (${list})`, outFields: "OBJECTID,Parcel" })));
   }
   return out;
