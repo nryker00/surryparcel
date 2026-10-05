@@ -45,7 +45,7 @@ export const SUBAREA_CODES: { code: string; label: string; living: boolean }[] =
 ];
 
 type Pt = { x: number; y: number; c?: boolean }; // c = intermediate point on a curve
-type Section = { code: string; start: Pt; pts: Pt[]; label?: { dx: number; dy: number }; manual?: number }; // manual = unsketched sq ft // pts includes start as first point
+type Section = { code: string; start: Pt; pts: Pt[]; label?: { dx: number; dy: number } | undefined; manual?: number }; // manual = unsketched sq ft // pts includes start as first point
 
 const area = (pts: Pt[]) => {
   let s = 0;
