@@ -396,6 +396,33 @@ function PhotosTab({ parcelId }: { parcelId: string }) {
     qc.invalidateQueries({ queryKey: ["photos"] });
   };
 
+  const [downloading, setDownloading] = useState<string | null>(null);
+  const download = async (ph: { id: string; storage_path: string; url?: string | null }) => {
+    setDownloading(ph.id);
+    try {
+      // Fetch the file as a blob so the browser saves it instead of opening it.
+      const res = await fetch(ph.url!);
+      if (!res.ok) throw new Error("Download failed");
+      const blob = await res.blob();
+      const ext = ph.storage_path.split(".").pop() || "jpg";
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = `parcel-${parcelId}-${ph.id.slice(0, 8)}.${ext}`;
+      a.click();
+      URL.revokeObjectURL(a.href);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Download failed");
+    } finally {
+      setDownloading(null);
+    }
+  };
+
+  const downloadAll = async () => {
+    for (const ph of photos) {
+      if (ph.url) await download(ph);
+    }
+  };
+
   return (
     <div className="space-y-3 pt-2">
       <input ref={input} type="file" accept="image/*" multiple className="hidden" onChange={(e) => upload(e.target.files)} />
