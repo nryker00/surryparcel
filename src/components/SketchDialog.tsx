@@ -45,7 +45,7 @@ export const SUBAREA_CODES: { code: string; label: string; living: boolean }[] =
 ];
 
 type Pt = { x: number; y: number; c?: boolean }; // c = intermediate point on a curve
-type Section = { code: string; start: Pt; pts: Pt[] }; // pts includes start as first point
+type Section = { code: string; start: Pt; pts: Pt[]; label?: { dx: number; dy: number }; manual?: number }; // manual = unsketched sq ft // pts includes start as first point
 
 const area = (pts: Pt[]) => {
   let s = 0;
@@ -69,6 +69,8 @@ const isClosed = (s: Section) => {
   const a = s.pts[0]!, b = s.pts[s.pts.length - 1]!;
   return Math.abs(a.x - b.x) < 0.01 && Math.abs(a.y - b.y) < 0.01;
 };
+const isManual = (s: Section) => s.manual !== undefined;
+const centroid = (s: Section) => { const r = ring(s); return { x: r.reduce((t, p) => t + p.x, 0) / r.length + (s.label?.dx ?? 0), y: r.reduce((t, p) => t + p.y, 0) / r.length + (s.label?.dy ?? 0) }; };
 const ring = (s: Section) => (isClosed(s) ? s.pts.slice(0, -1) : s.pts);
 const fmt = (n: number) => (Math.round(n * 10) / 10).toLocaleString();
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
@@ -161,6 +163,7 @@ export function SketchDialog({
   const boxRef = useRef({ x: 0, y: 0, w: 1, h: 1 });
   const dragRef = useRef<{ sx: number; sy: number; x: number; y: number; scale: number } | null>(null);
   const panMovedRef = useRef(false);
+  const labelDragRef = useRef<{ i: number; sx: number; sy: number; dx: number; dy: number; scale: number } | null>(null);
   const cur = sections[active]!;
   const hasPend = Math.hypot(pend.x, pend.y) > 0.001;
   const lastPt = cur.pts[cur.pts.length - 1]!;
@@ -217,6 +220,13 @@ export function SketchDialog({
     setSections((all) => all.filter((_, j) => j !== i));
     setActive(0); clearPend();
   };
+  const addUnsketched = () => {
+    const anchor = sections[0]!.pts[0]!;
+    setSections((all) => [...all, { code: "FAT", start: anchor, pts: [anchor], manual: 0 }]);
+    setActive(sections.length);
+    setMoveMode(false); clearPend();
+  };
+  const flipEnd = () => { update((s) => ({ ...s, pts: [...s.pts].reverse().map((p) => ({ ...p })), start: s.pts[s.pts.length - 1]! })); clearPend(); };
   const reset = () => {
     setSections([{ code: "BAS", start: { x: 0, y: 0 }, pts: [{ x: 0, y: 0 }] }]);
     setActive(0); setLen(""); setMoveMode(false); setView(null); clearPend();
@@ -225,8 +235,8 @@ export function SketchDialog({
   const totals = useMemo(() => {
     const by = new Map<string, number>();
     let gla = 0;
-    for (const s of sections) if (isClosed(s)) {
-      const a = area(ring(s));
+    for (const s of sections) if (isClosed(s) || (isManual(s) && s.manual! > 0)) {
+      const a = isManual(s) ? s.manual! : area(ring(s));
       by.set(s.code, (by.get(s.code) ?? 0) + a);
       if (isLiving(s.code)) gla += a;
     }
@@ -256,7 +266,7 @@ export function SketchDialog({
     g.fillStyle = "#1f2a1f"; g.font = "bold 30px Arial"; g.fillText(`Area sketch — Parcel ${parcelId}`, 40, 50);
     g.font = "18px Arial"; g.fillStyle = "#555"; g.fillText(new Date().toLocaleString(), 40, 80);
     for (const s of sections) {
-      const r = ring(s); if (r.length < 2) continue;
+      const r = ring(s); if (r.length < 2 || isManual(s)) continue;
       g.beginPath();
       r.forEach((p, i) => (i ? g.lineTo(ox + p.x * scale, oy + p.y * scale) : g.moveTo(ox + p.x * scale, oy + p.y * scale)));
       if (isClosed(s)) { g.closePath(); g.fillStyle = isLiving(s.code) ? "rgba(46,94,62,0.12)" : "rgba(196,140,40,0.12)"; g.fill(); }
@@ -270,7 +280,7 @@ export function SketchDialog({
         g.fillText(`${fmt(L)}'`, mx + nx * 14, my + ny * 14 + 5);
       }
       if (isClosed(s)) {
-        const cx = r.reduce((t, p) => t + p.x, 0) / r.length, cy = r.reduce((t, p) => t + p.y, 0) / r.length;
+        const { x: cx, y: cy } = centroid(s);
         g.font = "bold 20px Arial"; g.fillText(s.code, ox + cx * scale, oy + cy * scale - 4);
         g.font = "16px Arial"; g.fillText(`${fmt(area(r))} sf`, ox + cx * scale, oy + cy * scale + 18);
       }
@@ -279,7 +289,7 @@ export function SketchDialog({
     let y = H - footer + 30;
     g.font = "bold 20px Arial"; g.fillStyle = "#1f2a1f"; g.fillText("Subarea totals", 40, y);
     g.font = "18px Arial";
-    for (const [code, a] of totals.by) { y += 28; g.fillText(`${code}  ${SUBAREA_CODES.find((x) => x.code === code)?.label ?? ""}: ${fmt(a)} sf`, 40, y); }
+    for (const [code, a] of totals.by) { y += 28; const un = sections.some((s) => s.code === code && isManual(s)) ? " (incl. unsketched)" : ""; g.fillText(`${code}  ${SUBAREA_CODES.find((x) => x.code === code)?.label ?? ""}${un}: ${fmt(a)} sf`, 40, y); }
     g.font = "bold 20px Arial"; g.fillText(`Heated living area: ${fmt(totals.gla)} sf`, W - 420, H - footer + 30);
     const blob: Blob = await new Promise((res) => c.toBlob((b) => res(b!), "image/png"));
     setSaving(true);
@@ -299,7 +309,14 @@ export function SketchDialog({
   const vx = view ? view.x : bX, vy = view ? view.y : bY;
   const vb = `${vx} ${vy} ${vw} ${vh}`;
   const fs = Math.max(maxX - minX, maxY - minY) / 28;
-  const anyClosed = sections.some(isClosed);
+  const anyClosed = sections.some((s) => isClosed(s) || (isManual(s) && s.manual! > 0));
+  // Alignment guides: corners sharing the pending end point's x (over/under) or y (left/right)
+  const guides = hasPend ? sections.flatMap((s) => isManual(s) ? [] : s.pts.filter((p) => !p.c && Math.hypot(p.x - pendEnd.x, p.y - pendEnd.y) > 0.01)
+    .flatMap((p) => [
+      ...(Math.abs(p.x - pendEnd.x) < 0.01 ? [{ p, kind: p.y < pendEnd.y ? "under" : "over" }] : []),
+      ...(Math.abs(p.y - pendEnd.y) < 0.01 ? [{ p, kind: p.x < pendEnd.x ? "right of" : "left of" }] : []),
+    ])) : [];
+  const onCorner = hasPend && sections.some((s) => !isManual(s) && s.pts.some((p) => Math.hypot(p.x - pendEnd.x, p.y - pendEnd.y) < 0.01));
 
   const zoomBy = (f: number) => setView((v0) => {
     const b = boxRef.current;
@@ -362,6 +379,12 @@ export function SketchDialog({
                 svgRef.current!.setPointerCapture(e.pointerId);
               }}
               onPointerMove={(e) => {
+                const ld = labelDragRef.current;
+                if (ld) {
+                  const dx = ld.dx + (e.clientX - ld.sx) * ld.scale, dy = ld.dy + (e.clientY - ld.sy) * ld.scale;
+                  setSections((all) => all.map((s, j) => (j === ld.i ? { ...s, label: { dx, dy } } : s)));
+                  return;
+                }
                 const d = dragRef.current;
                 if (!d) return;
                 if (Math.hypot(e.clientX - d.sx, e.clientY - d.sy) > 5) panMovedRef.current = true;
@@ -370,7 +393,7 @@ export function SketchDialog({
                 const dx = (e.clientX - d.sx) * d.scale, dy = (e.clientY - d.sy) * d.scale;
                 setView((v0) => (v0 ? { ...v0, x: clamp(d.x - dx, b.x, b.x + b.w - nw), y: clamp(d.y - dy, b.y, b.y + b.h - nh) } : v0));
               }}
-              onPointerUp={() => { dragRef.current = null; }}
+              onPointerUp={() => { dragRef.current = null; labelDragRef.current = null; }}
             >
               <defs>
                 <pattern id="grid5" width="5" height="5" patternUnits="userSpaceOnUse">
@@ -379,6 +402,7 @@ export function SketchDialog({
               </defs>
               <rect x={bX} y={bY} width={bW} height={bH} fill="url(#grid5)" />
               {sections.map((s, i) => {
+                if (isManual(s)) return null;
                 const r = ring(s); const closed = isClosed(s);
                 const d = r.map((p, j) => `${j ? "L" : "M"}${p.x} ${p.y}`).join(" ") + (closed ? "Z" : "");
                 return (
@@ -390,9 +414,16 @@ export function SketchDialog({
                       return <text key={j} x={(a.x + b.x) / 2} y={(a.y + b.y) / 2} fontSize={fs * 0.8} textAnchor="middle" fill="var(--foreground)" className="font-mono">{fmt(m.len)}'</text>;
                     })}
                     {closed && (() => {
-                      const cx = r.reduce((t, p) => t + p.x, 0) / r.length, cy = r.reduce((t, p) => t + p.y, 0) / r.length;
-                      return <text x={cx} y={cy} fontSize={fs} textAnchor="middle" fontWeight="bold" fill="var(--foreground)">{s.code} {fmt(area(r))}sf</text>;
+                      const { x: cx, y: cy } = centroid(s);
+                      return <text x={cx} y={cy} fontSize={fs} textAnchor="middle" fontWeight="bold" fill="var(--foreground)" style={{ cursor: "move", touchAction: "none" }}
+                        onPointerDown={(e) => {
+                          e.stopPropagation(); setActive(i);
+                          const rect = svgRef.current!.getBoundingClientRect();
+                          labelDragRef.current = { i, sx: e.clientX, sy: e.clientY, dx: s.label?.dx ?? 0, dy: s.label?.dy ?? 0, scale: vw / rect.width };
+                          svgRef.current!.setPointerCapture(e.pointerId);
+                        }}>{s.code} {fmt(area(r))}sf</text>;
                     })()}
+                    {i === active && !closed && s.pts.length > 1 && <circle cx={s.pts[0]!.x} cy={s.pts[0]!.y} r={fs * 0.25} fill="none" stroke="var(--accent)" strokeWidth={fs * 0.08} />}
                     {i === active && <circle cx={s.pts[s.pts.length - 1]!.x} cy={s.pts[s.pts.length - 1]!.y} r={fs * 0.35} fill="var(--accent)" />}
                   </g>
                 );
@@ -401,6 +432,10 @@ export function SketchDialog({
                 <path d={[lastPt, ...arcPts(lastPt, pendEnd, sagFt(Math.hypot(pend.x, pend.y), sagDeg))].map((p, j) => `${j ? "L" : "M"}${p.x} ${p.y}`).join(" ")}
                   fill="none" stroke="var(--accent)" strokeWidth={fs * 0.18} strokeDasharray={`${fs * 0.5} ${fs * 0.3}`} />
               )}
+              {guides.map((g, j) => (
+                <line key={j} x1={g.p.x} y1={g.p.y} x2={pendEnd.x} y2={pendEnd.y} stroke="var(--destructive)" strokeWidth={fs * 0.07} strokeDasharray={`${fs * 0.2} ${fs * 0.2}`} />
+              ))}
+              {hasPend && <circle cx={pendEnd.x} cy={pendEnd.y} r={fs * 0.3} fill={onCorner || guides.length ? "var(--destructive)" : "var(--accent)"} stroke="var(--foreground)" strokeWidth={fs * 0.05} />}
             </svg>
             <div className="absolute right-2 top-2 flex flex-col gap-1">
               <Button size="icon" variant="secondary" className="h-8 w-8" aria-label="Zoom in" onClick={() => zoomBy(1.5)}><ZoomIn className="h-4 w-4" /></Button>
@@ -416,12 +451,13 @@ export function SketchDialog({
                 <div key={i} className={cn("flex items-center gap-2 rounded border px-2 py-1 text-sm", i === active && "border-primary bg-primary/5")}>
                   <button className="flex-1 text-left" onClick={() => { setActive(i); setMoveMode(false); }}>
                     <span className="font-mono font-semibold">{s.code}</span>{" "}
-                    <span className="text-muted-foreground">{isClosed(s) ? `${fmt(area(ring(s)))} sf` : "open"}</span>
+                    <span className="text-muted-foreground">{isManual(s) ? `${fmt(s.manual!)} sf (unsketched)` : isClosed(s) ? `${fmt(area(ring(s)))} sf` : "open"}</span>
                   </button>
                   {sections.length > 1 && <button aria-label="Remove subarea" onClick={() => removeSection(i)}><Trash2 className="h-3.5 w-3.5 text-muted-foreground" /></button>}
                 </div>
               ))}
               <Button size="sm" variant="outline" className="w-full" onClick={addSection}><Plus className="h-4 w-4" /> Add subarea</Button>
+              <Button size="sm" variant="outline" className="w-full" onClick={addUnsketched}><Plus className="h-4 w-4" /> Add unsketched area</Button>
             </div>
 
             <div className="space-y-1">
@@ -434,14 +470,31 @@ export function SketchDialog({
               </Select>
             </div>
 
-            {cur.pts.length === 1 && (
+            {isManual(cur) && (
+              <div className="space-y-1">
+                <p className="text-xs font-medium text-muted-foreground">Square feet (unsketched)</p>
+                <Input inputMode="decimal" className="font-mono" placeholder="e.g. 420" value={cur.manual || ""}
+                  onChange={(e) => { const v = parseFloat(e.target.value); update((s) => ({ ...s, manual: v > 0 ? v : 0 })); }} />
+              </div>
+            )}
+            {isClosed(cur) && cur.label && (
+              <Button size="sm" variant="ghost" className="w-full" onClick={() => update((s) => ({ ...s, label: undefined }))}>Reset label position</Button>
+            )}
+            {isClosed(cur) && !cur.label && <p className="text-xs text-muted-foreground">Drag the area label on the sketch to move it.</p>}
+            {!isManual(cur) && !isClosed(cur) && cur.pts.length > 1 && (
+              <Button size="sm" variant="outline" className="w-full" onClick={flipEnd}>Switch open end</Button>
+            )}
+            {guides.length > 0 && (
+              <p className="text-xs font-medium text-destructive">End point lines up {[...new Set(guides.map((g) => g.kind))].join(", ")} another corner</p>
+            )}
+            {!isManual(cur) && cur.pts.length === 1 && (
               <label className="flex items-center gap-2 text-sm">
                 <input type="checkbox" checked={moveMode} onChange={(e) => setMoveMode(e.target.checked)} />
                 Move start point (no line)
               </label>
             )}
 
-            <div className="space-y-2">
+            {!isManual(cur) && <div className="space-y-2">
               <Input inputMode="decimal" placeholder="Length in feet" value={len} onChange={(e) => setLen(e.target.value)} className="font-mono" />
               <div className="grid grid-cols-3 gap-1">
                 <span />
@@ -477,7 +530,7 @@ export function SketchDialog({
               {!isClosed(cur) && cur.pts.length > 1 && (
                 <p className="text-xs text-muted-foreground">Perimeter so far: {fmt(perim(cur.pts, false))}'</p>
               )}
-            </div>
+            </div>}
 
             <div className="rounded border bg-muted/40 p-2 text-sm">
               <p className="font-semibold">Heated living area: <span className="font-mono">{fmt(totals.gla)} sf</span></p>
