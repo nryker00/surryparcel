@@ -484,9 +484,6 @@ export function SketchDialog({
             {!isManual(cur) && !isClosed(cur) && cur.pts.length > 1 && (
               <Button size="sm" variant="outline" className="w-full" onClick={flipEnd}>Switch open end</Button>
             )}
-            {guides.length > 0 && (
-              <p className="text-xs font-medium text-destructive">End point lines up {[...new Set(guides.map((g) => g.kind))].join(", ")} another corner</p>
-            )}
             {!isManual(cur) && cur.pts.length === 1 && (
               <label className="flex items-center gap-2 text-sm">
                 <input type="checkbox" checked={moveMode} onChange={(e) => setMoveMode(e.target.checked)} />
