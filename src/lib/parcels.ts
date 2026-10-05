@@ -93,8 +93,9 @@ export async function parcelById(pin: string) {
 
 export async function parcelsByIds(pins: string[]) {
   const out: ParcelFeature[] = [];
-  for (let i = 0; i < pins.length; i += 100) {
-    const list = pins.slice(i, i + 100).map((p) => `'${esc(p)}'`).join(",");
+  // Batches of 40 keep the GET URL under the county server's ~1000-char limit.
+  for (let i = 0; i < pins.length; i += 40) {
+    const list = pins.slice(i, i + 40).map((p) => `'${esc(p)}'`).join(",");
     out.push(...(await query({ where: `Parcel IN (${list})`, outFields: "OBJECTID,Parcel" })));
   }
   return out;
