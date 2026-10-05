@@ -397,7 +397,7 @@ function PhotosTab({ parcelId }: { parcelId: string }) {
   };
 
   const [downloading, setDownloading] = useState<string | null>(null);
-  const download = async (ph: { id: string; storage_path: string; url?: string | null }) => {
+  const download = async (ph: { id: string; storage_path: string; url?: string | null | undefined }) => {
     setDownloading(ph.id);
     try {
       // Fetch the file as a blob so the browser saves it instead of opening it.
