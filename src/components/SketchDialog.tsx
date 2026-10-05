@@ -443,6 +443,23 @@ export function SketchDialog({
               {zoom > 1 && <Button size="sm" variant="secondary" className="h-8" onClick={() => setView(null)}>Reset</Button>}
             </div>
           </div>
+          {!isManual(cur) && (
+            <div className="space-y-2">
+              <Input inputMode="decimal" placeholder="Length in feet" value={len} onChange={(e) => setLen(e.target.value)} className="font-mono" />
+              <div className="grid grid-cols-3 gap-1">
+                <span />
+                <Button variant="secondary" onClick={() => step(0, -1)} aria-label="Up"><ArrowUp className="h-4 w-4" /></Button>
+                <span />
+                <Button variant="secondary" onClick={() => step(-1, 0)} aria-label="Left"><ArrowLeft className="h-4 w-4" /></Button>
+                {!moveMode && <Button className="h-auto" onClick={ok} disabled={!hasPend}><span className="text-xs font-medium leading-tight">OK — place line</span></Button>}
+                {moveMode && <span />}
+                <Button variant="secondary" onClick={() => step(1, 0)} aria-label="Right"><ArrowRight className="h-4 w-4" /></Button>
+                <span />
+                <Button variant="secondary" onClick={() => step(0, 1)} aria-label="Down"><ArrowDown className="h-4 w-4" /></Button>
+                <span />
+              </div>
+            </div>
+          )}
 
           <div className="space-y-3">
             <div className="space-y-1">
