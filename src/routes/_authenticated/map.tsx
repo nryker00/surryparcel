@@ -52,6 +52,15 @@ function MapPage() {
     }
   };
 
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement;
+      if (e.key === "Escape" && selected && !/INPUT|TEXTAREA/.test(t.tagName) && !document.querySelector("[role=dialog]")) select(null);
+    };
+    window.addEventListener("keydown", k);
+    return () => window.removeEventListener("keydown", k);
+  });
+
   return (
     <div className="flex h-[100dvh] flex-col">
       <AppHeader />
