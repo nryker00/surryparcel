@@ -1,0 +1,15 @@
+import { defaultParseSearch } from "@tanstack/react-router";
+import { describe, expect, it } from "vitest";
+import { mapSearchSchema } from "./map-search";
+
+describe("parcel link validation", () => {
+  it("opens the reported unquoted numeric parcel link", () => {
+    expect(mapSearchSchema.parse(defaultParseSearch("?parcel=498900549968"))).toEqual({ parcel: "498900549968" });
+  });
+  it("preserves quoted parcel links including leading zeroes", () => {
+    expect(mapSearchSchema.parse(defaultParseSearch("?parcel=%22001234567890%22"))).toEqual({ parcel: "001234567890" });
+  });
+  it("ignores unsupported parcel query values instead of throwing", () => {
+    expect(mapSearchSchema.parse(defaultParseSearch("?parcel=true"))).toEqual({ parcel: undefined });
+  });
+});

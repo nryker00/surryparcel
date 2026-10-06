@@ -2,7 +2,7 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { logHistory, type HistoryKind } from "@/lib/history";
 import { useEffect, useState } from "react";
-import { z } from "zod";
+import { mapSearchSchema } from "@/lib/map-search";
 import { toast } from "sonner";
 import { AppHeader } from "@/components/AppHeader";
 import { ParcelMap } from "@/components/ParcelMap";
@@ -13,7 +13,7 @@ import { notesQuery } from "@/lib/notes";
 import { parcelById, type ParcelFeature } from "@/lib/parcels";
 
 export const Route = createFileRoute("/_authenticated/map")({
-  validateSearch: z.object({ parcel: z.string().optional() }),
+  validateSearch: mapSearchSchema,
   head: () => ({
     meta: [
       { title: "Map — Surry County Tax Office" },

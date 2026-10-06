@@ -16,3 +16,4 @@
 - Under-construction parcels come from a team-uploaded CSV that replaces the shared `uc_scan` list (any signed-in user may write) — the per-minute card scanner was removed to save backend usage.
 - Saved-note editing uses one shared dialog in both note views and updates the existing row through the user-scoped client, preserving creation time and retention.
 - Sketch subarea anchors use a browser-safe active-end helper, so reversing point order changes the next subarea start consistently.
+- Map search validation normalizes numeric and string parcel query values and ignores unsupported types, because the router JSON-parses unquoted numeric links.
