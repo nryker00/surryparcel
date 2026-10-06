@@ -51,7 +51,27 @@ export async function countyFetch(directUrl: string, layer: CountyLayer, qs: str
 
 type FC = { type: "FeatureCollection"; features: ParcelFeature[] };
 
-async function query(params: Record<string, string>): Promise<ParcelFeature[]> {
+// In-memory cache: repeat views (panning back, zooming in/out, reselecting) skip the county server.
+const CACHE_TTL = 10 * 60e3;
+const CACHE_MAX = 150;
+const cache = new Map<string, { at: number; p: Promise<ParcelFeature[]> }>();
+
+function query(params: Record<string, string>): Promise<ParcelFeature[]> {
+  const key = JSON.stringify(params);
+  const hit = cache.get(key);
+  if (hit && Date.now() - hit.at < CACHE_TTL) {
+    cache.delete(key);
+    cache.set(key, hit); // mark as recently used
+    return hit.p;
+  }
+  const p = fetchQuery(params);
+  cache.set(key, { at: Date.now(), p });
+  p.catch(() => cache.delete(key));
+  while (cache.size > CACHE_MAX) cache.delete(cache.keys().next().value!);
+  return p;
+}
+
+async function fetchQuery(params: Record<string, string>): Promise<ParcelFeature[]> {
   const sp = new URLSearchParams({ outSR: "4326", f: "geojson", ...params });
   let res = await countyFetch(PARCEL_QUERY_URL, "parcels", sp.toString());
   if (!res.ok && (res.status === 414 || res.status === 400)) {
@@ -69,9 +89,11 @@ async function query(params: Record<string, string>): Promise<ParcelFeature[]> {
 }
 
 export function parcelsInBounds(w: number, s: number, e: number, n: number) {
+  // Snap outward to a ~200 m grid so small pans and zoom back-and-forth reuse cached results.
+  const g = 0.002, f = (v: number) => (Math.floor(v / g) * g).toFixed(3), c = (v: number) => (Math.ceil(v / g) * g).toFixed(3);
   return query({
     where: "1=1",
-    geometry: `${w},${s},${e},${n}`,
+    geometry: `${f(w)},${f(s)},${c(e)},${c(n)}`,
     geometryType: "esriGeometryEnvelope",
     inSR: "4326",
     spatialRel: "esriSpatialRelIntersects",
