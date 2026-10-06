@@ -4,6 +4,7 @@ import "leaflet/dist/leaflet.css";
 import { LocateFixed, Loader2, Ruler, Undo2, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+const debounce = (fn: () => void, ms: number) => { let t: ReturnType<typeof setTimeout> | undefined; return () => { clearTimeout(t); t = setTimeout(fn, ms); }; };
 import { featureCenter, parcelAtPoint, parcelsByIds, parcelsInBounds, structuresInBounds, SURRY_CENTER, vacantParcelsInBounds, votingDistricts, zoningCode, zoningInBounds, type ParcelFeature } from "@/lib/parcels";
 import type { ParcelNote } from "@/lib/notes";
 
@@ -185,8 +186,8 @@ export function ParcelMap({ notes, selected, onSelect }: Props) {
           toast.error("Couldn't load vacant parcels.");
         }
       };
-      map.on("moveend", loadZoning);
-      map.on("moveend", loadVacant);
+      map.on("moveend", debounce(loadZoning, 300));
+      map.on("moveend", debounce(loadVacant, 300));
       map.on("overlayadd", (e: any) => {
         if (e.layer === zoning) loadZoning();
         if (e.layer === vacant) {
@@ -319,9 +320,9 @@ export function ParcelMap({ notes, selected, onSelect }: Props) {
           toast.error("Couldn't load structure addresses.");
         }
       };
-      map.on("moveend", loadStructures);
+      map.on("moveend", debounce(loadStructures, 300));
       map.on("overlayadd", (e: any) => e.layer === structures && loadStructures());
-      map.on("moveend", load);
+      map.on("moveend", debounce(load, 300));
       measureLayer.current = L.layerGroup().addTo(map);
       map.on("click", async (e) => {
         if (measureRef.current !== "off") {

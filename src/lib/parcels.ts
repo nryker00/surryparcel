@@ -100,12 +100,18 @@ export async function parcelById(pin: string) {
 }
 
 export async function parcelsByIds(pins: string[]) {
+  // Batches of 40 keep the GET URL under the county server's ~1000-char limit; 6 batches run at once.
+  const batches: string[][] = [];
+  for (let i = 0; i < pins.length; i += 40) batches.push(pins.slice(i, i + 40));
   const out: ParcelFeature[] = [];
-  // Batches of 40 keep the GET URL under the county server's ~1000-char limit.
-  for (let i = 0; i < pins.length; i += 40) {
-    const list = pins.slice(i, i + 40).map((p) => `'${esc(p)}'`).join(",");
-    out.push(...(await query({ where: `Parcel IN (${list})`, outFields: "OBJECTID,Parcel" })));
-  }
+  let next = 0;
+  const worker = async () => {
+    while (next < batches.length) {
+      const list = batches[next++]!.map((p) => `'${esc(p)}'`).join(",");
+      out.push(...(await query({ where: `Parcel IN (${list})`, outFields: "OBJECTID,Parcel" })));
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(6, batches.length) }, worker));
   return out;
 }
 
