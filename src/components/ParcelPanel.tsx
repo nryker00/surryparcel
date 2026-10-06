@@ -1,3 +1,4 @@
+import { compressImage } from "@/lib/compress-image";
 import { useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Camera, ChevronDown, Copy, Download, PencilRuler, ExternalLink, Flag, ImagePlus, Loader2, Trash2, TriangleAlert, X } from "lucide-react";
