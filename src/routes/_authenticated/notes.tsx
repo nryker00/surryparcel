@@ -10,6 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { NOTE_TAGS, notesQuery, notesToCsv, recentPhotosQuery, reviewsQuery } from "@/lib/notes";
 import { cn } from "@/lib/utils";
 import { RoutePlanner } from "@/components/RoutePlanner";
+import { EditNote } from "@/components/EditNote";
 
 export const Route = createFileRoute("/_authenticated/notes")({
   head: () => ({
@@ -172,6 +173,7 @@ function NotesPage() {
                 </Link>
                 <div className="flex items-center gap-2">
                   <time className="font-mono text-[11px] text-muted-foreground">{new Date(n.created_at).toLocaleDateString()}</time>
+                  <EditNote note={n} />
                   <button onClick={() => remove.mutate(n.id)} aria-label="Delete note" className="text-muted-foreground hover:text-destructive">
                     <Trash2 className="h-4 w-4" />
                   </button>

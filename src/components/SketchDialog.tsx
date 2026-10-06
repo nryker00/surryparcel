@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
+import { activeSketchEnd } from "@/lib/sketch-start";
 
 /** Surry County CAMA subarea codes — these 34 are the only allowed values. */
 export const SUBAREA_CODES: { code: string; label: string; living: boolean }[] = [
@@ -210,10 +211,10 @@ export function SketchDialog({
     });
   };
   const addSection = () => {
-    const anchor = sections[active]!.pts[0]!;
+    const anchor = activeSketchEnd(cur.pts, cur.start);
     setSections((all) => [...all, { code: "FOP", start: anchor, pts: [anchor] }]);
     setActive(sections.length);
-    setMoveMode(true); clearPend();
+    setMoveMode(false); clearPend();
   };
   const removeSection = (i: number) => {
     if (sections.length === 1) return;

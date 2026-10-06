@@ -200,6 +200,13 @@
 /* Keep Leaflet pane z-indexes inside the map so dialogs/menus render above it */
 .leaflet-container { isolation: isolate; }
 
+/* SVG click focus otherwise draws a black bounding box around UC parcels. */
+.leaflet-container .uc-parcel:focus { outline: none; }
+.leaflet-container .uc-parcel:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
 /* Grouped layer menu + active-overlay badge */
 .leaflet-control-layers-base::before,
 .leaflet-control-layers-overlays label:nth-child(1)::before,
