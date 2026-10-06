@@ -224,7 +224,7 @@ export function ParcelMap({ notes, selected, onSelect }: Props) {
       const toggle = layersCtl.getContainer()?.querySelector(".leaflet-control-layers-toggle") as HTMLElement | null;
       const updateBadge = () => {
         const n = overlays.filter((l) => map.hasLayer(l)).length;
-        if (toggle) toggle.dataset.count = n ? String(n) : "";
+        if (toggle) toggle.dataset["count"] = n ? String(n) : "";
       };
       map.on("overlayadd overlayremove", updateBadge);
       map.on("overlayadd", (e: any) => e.layer === pinLabels && drawPins());
