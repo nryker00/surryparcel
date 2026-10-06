@@ -396,6 +396,12 @@ export function ParcelMap({ notes, selected, onSelect }: Props) {
   const areaSqFt = measure === "area" && pts.length >= 3 ? polygonAreaM2(pts) * 10.7639 : 0;
   const fmtFt = (ft: number) => (ft >= 5280 ? `${(ft / 5280).toFixed(2)} mi` : `${Math.round(ft).toLocaleString()} ft`);
 
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => { if (e.key === "Escape" && measureRef.current !== "off") { setMeasure("off"); setPts([]); } };
+    window.addEventListener("keydown", k);
+    return () => window.removeEventListener("keydown", k);
+  }, []);
+
   function locate(silent = false) {
     const L = LRef.current;
     const map = mapRef.current;
@@ -425,7 +431,7 @@ export function ParcelMap({ notes, selected, onSelect }: Props) {
     <div className="relative h-full w-full">
       <div ref={el} className="h-full w-full" />
       <div className="pointer-events-none absolute inset-x-0 top-[3.75rem] z-[500] flex justify-center">
-        {zoomHint && (
+        {zoomHint && !selected && (
           <div className="rounded-full bg-ink/85 px-3 py-1 text-xs font-medium text-ink-foreground">
             Zoom in to see parcel lines — or tap anywhere to select a parcel
           </div>

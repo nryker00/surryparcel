@@ -199,3 +199,34 @@
 
 /* Keep Leaflet pane z-indexes inside the map so dialogs/menus render above it */
 .leaflet-container { isolation: isolate; }
+
+/* Grouped layer menu + active-overlay badge */
+.leaflet-control-layers-base::before,
+.leaflet-control-layers-overlays label:nth-child(1)::before,
+.leaflet-control-layers-overlays label:nth-child(4)::before {
+  display: block;
+  margin: 4px 0 2px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted-foreground);
+}
+.leaflet-control-layers-base::before { content: "Basemaps"; }
+.leaflet-control-layers-overlays label:nth-child(1)::before { content: "Property & assessment"; }
+.leaflet-control-layers-overlays label:nth-child(4)::before { content: "County data"; margin-top: 8px; }
+.leaflet-control-layers-toggle { position: relative; }
+.leaflet-control-layers-toggle[data-count]:not([data-count=""])::after {
+  content: attr(data-count);
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: 9999px;
+  background: var(--accent);
+  color: var(--accent-foreground);
+  font: 700 11px/18px var(--font-mono);
+  text-align: center;
+}
