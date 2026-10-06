@@ -41,9 +41,27 @@ export function ParcelPanel({
     <div className="flex h-full flex-col">
       <div className="flex items-start justify-between gap-3 border-b px-4 pb-3 pt-4">
         <div className="min-w-0">
-          <p className="font-mono text-xs text-primary">PIN {p.Parcel}</p>
+          <button
+            type="button"
+            className="flex items-center gap-1 font-mono text-xs text-primary hover:underline"
+            onClick={() => { navigator.clipboard?.writeText(p.Parcel); toast.success("PIN copied"); }}
+            title="Copy PIN"
+          >
+            PIN {p.Parcel} <Copy className="h-3 w-3" />
+          </button>
           <h2 className="truncate font-display text-lg font-extrabold leading-tight">{p.Name1 || "Unknown owner"}</h2>
-          <p className="truncate text-sm text-muted-foreground">{addr || "No situs address"}</p>
+          {addr ? (
+            <button
+              type="button"
+              className="flex max-w-full items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
+              onClick={() => { navigator.clipboard?.writeText(addr); toast.success("Address copied"); }}
+              title="Copy address"
+            >
+              <span className="truncate">{addr}</span> <Copy className="h-3 w-3 shrink-0" />
+            </button>
+          ) : (
+            <p className="text-sm text-muted-foreground">No situs address</p>
+          )}
         </div>
         <Button variant="ghost" size="icon" onClick={onClose} aria-label="Close">
           <X className="h-4 w-4" />
@@ -137,26 +155,32 @@ function ObxfBreakdown({ pin, total }: { pin: string; total: number }) {
         <ChevronDown className={cn("h-4 w-4 text-muted-foreground transition-transform", open && "rotate-180")} />
       </button>
       {open && (
-        <>
-      {data.map((it, i) => (
-        <div key={i} className="rounded-md border bg-muted/40 px-3 py-2 text-sm">
-          <div className="flex justify-between gap-2">
-            <span className="font-medium">{it.description}{it.code && <span className="ml-1 font-mono text-xs text-muted-foreground">{it.code}</span>}</span>
-            <span className="font-mono">{money(it.value)}</span>
-          </div>
-          {!it.code && (
-            <p className="mt-1 flex items-center gap-1 font-mono text-[11px] font-medium uppercase tracking-wide text-red-600 dark:text-red-400">
-              <TriangleAlert className="h-3 w-3" /> No OBXF Code Added
-            </p>
-          )}
-          <p className="font-mono text-xs text-muted-foreground">
-            {[
-              it.yearBuilt ? `Built ${it.yearBuilt}` : null,
-            ].filter(Boolean).join(" · ")}
-          </p>
-          </div>
-        ))}
-        </>
+        <table className="w-full text-sm">
+          <thead>
+            <tr className="border-b font-mono text-[10px] uppercase tracking-widest text-muted-foreground">
+              <th className="py-1 text-left font-normal">Code</th>
+              <th className="py-1 text-left font-normal">Name</th>
+              <th className="py-1 text-right font-normal">AYB</th>
+              <th className="py-1 text-right font-normal">Value</th>
+            </tr>
+          </thead>
+          <tbody>
+            {data.map((it, i) => (
+              <tr key={i} className="border-b border-dashed align-top last:border-0">
+                <td className="py-1.5 pr-2 font-mono text-xs">
+                  {it.code || (
+                    <span className="flex items-center gap-1 text-[10px] font-medium uppercase text-red-600 dark:text-red-400" title="No OBXF Code Added">
+                      <TriangleAlert className="h-3 w-3 shrink-0" /> No OBXF Code Added
+                    </span>
+                  )}
+                </td>
+                <td className="py-1.5 pr-2">{it.description}</td>
+                <td className="py-1.5 text-right font-mono text-xs">{it.yearBuilt || "—"}</td>
+                <td className="py-1.5 text-right font-mono">{money(it.value)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
       )}
     </div>
   );
@@ -178,15 +202,27 @@ function InfoTab({ parcel }: { parcel: ParcelFeature }) {
       </section>
       <section>
         <h3 className="mb-1 font-mono text-[11px] uppercase tracking-widest text-muted-foreground">Tax values</h3>
-        <Row k="Total assessed" v={money(p.TotalAssessedValue)} mono />
-        <Row k="Land" v={money(p.ParcelLandValue)} mono />
-        <Row k="Building" v={money(p.ParcelBuildingValue)} mono />
-        <Row k="Outbuildings / extras" v={money(p.ParcelObxfValue)} mono />
+        <div className="rounded-lg bg-primary px-4 py-3 text-primary-foreground">
+          <p className="font-mono text-[11px] uppercase tracking-widest opacity-80">Total assessed</p>
+          <p className="font-mono text-2xl font-bold">{money(p.TotalAssessedValue)}</p>
+        </div>
+        <div className="mt-2 grid grid-cols-2 gap-2">
+          {[
+            ["Land", money(p.ParcelLandValue)],
+            ["Building", money(p.ParcelBuildingValue)],
+            ["OBXF", money(p.ParcelObxfValue)],
+            ["Acreage", p.Calculated_Acreage != null ? `${p.Calculated_Acreage.toFixed(2)} ac` : "—"],
+          ].map(([k, v]) => (
+            <div key={k} className="rounded-md border bg-muted/40 px-3 py-2">
+              <p className="font-mono text-[10px] uppercase tracking-widest text-muted-foreground">{k}</p>
+              <p className="font-mono text-sm font-semibold">{v}</p>
+            </div>
+          ))}
+        </div>
         <ObxfBreakdown pin={p.Parcel} total={p.ParcelObxfValue ?? 0} />
       </section>
       <section>
-        <h3 className="mb-1 font-mono text-[11px] uppercase tracking-widest text-muted-foreground">Land & deed</h3>
-        <Row k="Acreage" v={p.Calculated_Acreage != null ? `${p.Calculated_Acreage.toFixed(2)} ac` : null} mono />
+        <h3 className="mb-1 font-mono text-[11px] uppercase tracking-widest text-muted-foreground">Deed</h3>
         <Row k="Deed book / page" v={p.DeedBook ? `${p.DeedBook} / ${p.DeedPage ?? ""}` : null} mono />
         <Row k="Parcel number" v={p.Parcel} mono />
       </section>
