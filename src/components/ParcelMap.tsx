@@ -180,7 +180,7 @@ export function ParcelMap({ notes, selected, onSelect }: Props) {
 
       // Under construction: parcels from the uploaded UC CSV list.
       const uc = L.geoJSON(undefined, {
-        style: { color: "#b91c1c", weight: 2, fillColor: "#ef4444", fillOpacity: 0.4 },
+        style: { className: "uc-parcel", color: "#b91c1c", weight: 2, fillColor: "#ef4444", fillOpacity: 0.4 },
         onEachFeature: (f: any, lyr: any) => lyr.bindTooltip(`Under construction · ${f.properties.Parcel}${f.properties.__detail ? `<br><small>${String(f.properties.__detail).replace(/</g, "&lt;")}</small>` : ""}`, { sticky: true }),
       });
       let ucLoadedAt = 0;

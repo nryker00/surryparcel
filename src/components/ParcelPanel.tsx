@@ -23,6 +23,7 @@ import { NOTE_TAGS, photosQuery, reviewsQuery, type ParcelNote } from "@/lib/not
 import { obxfQuery } from "@/lib/obxf";
 import { cn } from "@/lib/utils";
 import { enqueue, isNetworkError } from "@/lib/offline-queue";
+import { EditNote } from "@/components/EditNote";
 
 export function ParcelPanel({
   parcel,
@@ -366,9 +367,12 @@ function NotesTab({ parcel, notes }: { parcel: ParcelFeature; notes: ParcelNote[
         <article key={n.id} className="rounded-lg border bg-card p-3">
           <div className="flex items-start justify-between gap-2">
             <time className="font-mono text-[11px] text-muted-foreground">{new Date(n.created_at).toLocaleString()}</time>
-            <button onClick={() => remove.mutate(n.id)} aria-label="Delete note" className="text-muted-foreground hover:text-destructive">
-              <Trash2 className="h-3.5 w-3.5" />
-            </button>
+            <div className="flex items-center gap-1">
+              <EditNote note={n} />
+              <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground hover:text-destructive" onClick={() => remove.mutate(n.id)} aria-label="Delete note">
+                <Trash2 className="h-3.5 w-3.5" />
+              </Button>
+            </div>
           </div>
           {n.body && <p className="mt-1 whitespace-pre-wrap text-sm">{n.body}</p>}
           {n.tags.length > 0 && (

@@ -14,3 +14,5 @@
 - County PDFs/data that browsers may block are relayed through `/api/public/*` routes and the record card renders in-app via pdf.js (v4 for browser compatibility) — desktop browsers/extensions block the county site and sandboxed PDF tabs.
 - `.leaflet-container` uses `isolation: isolate` and dialogs use z-[1100] — Leaflet panes (z 400–1000) otherwise cover overlays.
 - Under-construction parcels come from a team-uploaded CSV that replaces the shared `uc_scan` list (any signed-in user may write) — the per-minute card scanner was removed to save backend usage.
+- Saved-note editing uses one shared dialog in both note views and updates the existing row through the user-scoped client, preserving creation time and retention.
+- Sketch subarea anchors use a browser-safe active-end helper, so reversing point order changes the next subarea start consistently.
