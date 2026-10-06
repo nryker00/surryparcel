@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type * as Leaflet from "leaflet";
 import "leaflet/dist/leaflet.css";
-import { LocateFixed, Loader2, Ruler, Undo2, X } from "lucide-react";
+import { LocateFixed, Loader2, Maximize2, Minus, Plus, Ruler, Undo2, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 const debounce = (fn: () => void, ms: number) => { let t: ReturnType<typeof setTimeout> | undefined; return () => { clearTimeout(t); t = setTimeout(fn, ms); }; };
@@ -61,26 +61,6 @@ export function ParcelMap({ notes, selected, onSelect }: Props) {
       mapRef.current = map;
       let hasNavigated = false;
       map.on("movestart", () => { hasNavigated = true; });
-      L.control.zoom({ position: "bottomright" }).addTo(map);
-      // "Zoom to county" button sits next to the +/- zoom buttons
-      const ZoomCountyControl = L.Control.extend({
-        onAdd() {
-          const div = L.DomUtil.create("div", "leaflet-bar leaflet-control");
-          const btn = L.DomUtil.create("a", "county-extent-btn", div);
-          btn.href = "#";
-          btn.title = "Zoom to county boundary";
-          btn.setAttribute("aria-label", "Zoom to county boundary");
-          btn.innerHTML =
-            '<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>';
-          L.DomEvent.on(btn, "click", (e) => {
-            L.DomEvent.stop(e);
-            const b = countyBounds.current;
-            if (b) map.fitBounds(b, { padding: [24, 24] });
-          });
-          return div;
-        },
-      });
-      new ZoomCountyControl({ position: "bottomright" }).addTo(map);
       const esri = (name: string) =>
         L.tileLayer(`https://server.arcgisonline.com/ArcGIS/rest/services/${name}/MapServer/tile/{z}/{y}/{x}`, {
           maxZoom: 20,
@@ -226,20 +206,27 @@ export function ParcelMap({ notes, selected, onSelect }: Props) {
         if (map.hasLayer(uc)) loadUc();
       });
 
-      L.control
+      const layersCtl = L.control
         .layers(
           { Satellite: sat, Street: esri("World_Street_Map"), Topographic: esri("World_Topo_Map") },
           {
             "Parcel numbers": pinLabels,
+            "Under construction": uc,
+            "Vacant parcels": vacant,
             "Structure addresses": structures,
             Zoning: zoning,
             "Voting districts": votingGroup,
-            "Vacant parcels": vacant,
-            "Under construction": uc,
           },
           { position: "topright" },
-        )
-        .addTo(map);
+        );
+      layersCtl.addTo(map);
+      const overlays = [pinLabels, uc, vacant, structures, zoning, votingGroup];
+      const toggle = layersCtl.getContainer()?.querySelector(".leaflet-control-layers-toggle") as HTMLElement | null;
+      const updateBadge = () => {
+        const n = overlays.filter((l) => map.hasLayer(l)).length;
+        if (toggle) toggle.dataset.count = n ? String(n) : "";
+      };
+      map.on("overlayadd overlayremove", updateBadge);
       map.on("overlayadd", (e: any) => e.layer === pinLabels && drawPins());
 
       fetch("/surry-boundary.geojson")
@@ -488,23 +475,26 @@ export function ParcelMap({ notes, selected, onSelect }: Props) {
           </div>
         </div>
       )}
-      <Button
-        size="icon"
-        variant={measure !== "off" ? "default" : "secondary"}
-        onClick={() => { setMeasure(measure === "off" ? "distance" : "off"); setPts([]); }}
-        aria-label="Measure distance or area"
-        className="absolute bottom-[12.5rem] right-2.5 z-[500] h-11 w-11 rounded-full shadow-panel"
-      >
-        <Ruler className="h-5 w-5" />
-      </Button>
-      <Button
-        size="icon"
-        onClick={() => locate(false)}
-        aria-label="Zoom to my location"
-        className="absolute bottom-36 right-2.5 z-[500] h-11 w-11 rounded-full shadow-panel"
-      >
-        {locating ? <Loader2 className="h-5 w-5 animate-spin" /> : <LocateFixed className="h-5 w-5" />}
-      </Button>
+      <div className="absolute bottom-6 right-2.5 z-[500] flex flex-col overflow-hidden rounded-full border bg-card shadow-panel">
+        {[
+          { label: "Measure distance or area", icon: <Ruler className="h-5 w-5" />, active: measure !== "off", on: () => { setMeasure(measure === "off" ? "distance" : "off"); setPts([]); } },
+          { label: "Zoom to my location", icon: locating ? <Loader2 className="h-5 w-5 animate-spin" /> : <LocateFixed className="h-5 w-5" />, on: () => locate(false) },
+          { label: "Zoom to county boundary", icon: <Maximize2 className="h-5 w-5" />, on: () => { const b = countyBounds.current; if (b) mapRef.current?.fitBounds(b, { padding: [24, 24] }); } },
+          { label: "Zoom in", icon: <Plus className="h-5 w-5" />, on: () => mapRef.current?.zoomIn(), fine: true },
+          { label: "Zoom out", icon: <Minus className="h-5 w-5" />, on: () => mapRef.current?.zoomOut(), fine: true },
+        ].map((b) => (
+          <button
+            key={b.label}
+            type="button"
+            aria-label={b.label}
+            title={b.label}
+            onClick={b.on}
+            className={`flex h-11 w-11 items-center justify-center border-b last:border-0 transition-colors ${b.fine ? "pointer-coarse:hidden" : ""} ${b.active ? "bg-primary text-primary-foreground" : "text-foreground hover:bg-muted"}`}
+          >
+            {b.icon}
+          </button>
+        ))}
+      </div>
     </div>
   );
 }
