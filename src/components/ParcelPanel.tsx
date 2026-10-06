@@ -357,7 +357,7 @@ function PhotosTab({ parcelId }: { parcelId: string }) {
   const upload = async (files: FileList | File[] | null) => {
     if (!files?.length) return;
     setUploading(true);
-    const list = Array.from(files);
+    const list = await Promise.all(Array.from(files).map((f) => compressImage(f)));
     const queueRest = async (from: number) => {
       for (const file of list.slice(from)) {
         await enqueue({ kind: "photo", parcel_id: parcelId, blob: file, ext: file.name.split(".").pop() || "jpg", type: file.type });
