@@ -1,7 +1,7 @@
 import { compressImage } from "@/lib/compress-image";
 import { useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Camera, ChevronDown, Copy, Download, PencilRuler, ExternalLink, Flag, ImagePlus, Loader2, Trash2, TriangleAlert, X } from "lucide-react";
+import { Camera, ChevronDown, Copy, Download, PencilRuler, ExternalLink, FileText, FileUp, Flag, ImagePlus, Loader2, Trash2, TriangleAlert, X } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -242,6 +242,7 @@ function InfoTab({ parcel }: { parcel: ParcelFeature }) {
           <ExternalLink className="h-4 w-4" /> View property record card
         </Button>
         <RecordCardViewer pin={p.Parcel} open={cardOpen} onOpenChange={setCardOpen} />
+        <AttachPdfButton parcelId={p.Parcel} />
         <Button variant="outline" className="w-full" asChild>
           <a
             href={(() => {
@@ -490,7 +491,13 @@ function PhotosTab({ parcelId }: { parcelId: string }) {
       <div className="grid grid-cols-2 gap-2">
         {photos.map((ph) => (
           <div key={ph.id} className="group relative aspect-square overflow-hidden rounded-md border bg-muted">
-            {ph.url && (
+            {ph.url && isPdf(ph.storage_path) ? (
+              <a href={ph.url} target="_blank" rel="noopener noreferrer" className="flex h-full w-full flex-col items-center justify-center gap-1 p-2 text-center text-xs text-muted-foreground hover:text-primary">
+                <FileText className="h-8 w-8" />
+                <span className="font-medium">{ph.caption || "PDF document"}</span>
+                <span className="font-mono text-[10px]">{new Date(ph.created_at).toLocaleDateString()}</span>
+              </a>
+            ) : ph.url && (
               <button className="h-full w-full" onClick={() => setViewing(ph.id)}>
                 <img src={ph.url} alt="Parcel photo" className="h-full w-full object-cover" loading="lazy" />
               </button>
