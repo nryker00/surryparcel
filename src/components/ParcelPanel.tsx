@@ -1,7 +1,7 @@
 import { compressImage } from "@/lib/compress-image";
 import { useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Camera, ChevronDown, Copy, Download, PencilRuler, ExternalLink, Flag, ImagePlus, Loader2, Trash2, TriangleAlert, X } from "lucide-react";
+import { Camera, ChevronDown, Copy, Download, PencilRuler, ExternalLink, FileText, FileUp, Flag, ImagePlus, Loader2, Trash2, TriangleAlert, X } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -242,6 +242,7 @@ function InfoTab({ parcel }: { parcel: ParcelFeature }) {
           <ExternalLink className="h-4 w-4" /> View property record card
         </Button>
         <RecordCardViewer pin={p.Parcel} open={cardOpen} onOpenChange={setCardOpen} />
+        <AttachPdfButton parcelId={p.Parcel} />
         <Button variant="outline" className="w-full" asChild>
           <a
             href={(() => {
@@ -490,7 +491,13 @@ function PhotosTab({ parcelId }: { parcelId: string }) {
       <div className="grid grid-cols-2 gap-2">
         {photos.map((ph) => (
           <div key={ph.id} className="group relative aspect-square overflow-hidden rounded-md border bg-muted">
-            {ph.url && (
+            {ph.url && isPdf(ph.storage_path) ? (
+              <a href={ph.url} target="_blank" rel="noopener noreferrer" className="flex h-full w-full flex-col items-center justify-center gap-1 p-2 text-center text-xs text-muted-foreground hover:text-primary">
+                <FileText className="h-8 w-8" />
+                <span className="font-medium">{ph.caption || "PDF document"}</span>
+                <span className="font-mono text-[10px]">{new Date(ph.created_at).toLocaleDateString()}</span>
+              </a>
+            ) : ph.url && (
               <button className="h-full w-full" onClick={() => setViewing(ph.id)}>
                 <img src={ph.url} alt="Parcel photo" className="h-full w-full object-cover" loading="lazy" />
               </button>
@@ -533,5 +540,48 @@ function PhotosTab({ parcelId }: { parcelId: string }) {
         );
       })()}
     </div>
+  );
+}
+
+const isPdf = (path: string) => path.toLowerCase().endsWith(".pdf");
+
+// Attach an annotated property record card (or any PDF) to this parcel's files.
+function AttachPdfButton({ parcelId }: { parcelId: string }) {
+  const qc = useQueryClient();
+  const ref = useRef<HTMLInputElement>(null);
+  const [busy, setBusy] = useState(false);
+  const attach = async (file: File | undefined) => {
+    if (!file) return;
+    if (file.type !== "application/pdf" && !isPdf(file.name)) {
+      toast.error("Please choose a PDF file");
+      return;
+    }
+    setBusy(true);
+    try {
+      const { data: u } = await supabase.auth.getUser();
+      if (!u.user) throw new Error("Not signed in");
+      const path = `${u.user.id}/${parcelId}/${crypto.randomUUID()}.pdf`;
+      const { error } = await supabase.storage.from("parcel-photos").upload(path, file, { contentType: "application/pdf" });
+      if (error) throw error;
+      const { error: e2 } = await supabase
+        .from("parcel_photos")
+        .insert({ parcel_id: parcelId, storage_path: path, caption: "Annotated record card" });
+      if (e2) throw e2;
+      toast.success("Annotated card attached to this parcel");
+      qc.invalidateQueries({ queryKey: ["photos"] });
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Upload failed");
+    } finally {
+      setBusy(false);
+      if (ref.current) ref.current.value = "";
+    }
+  };
+  return (
+    <>
+      <input ref={ref} type="file" accept="application/pdf,.pdf" className="hidden" onChange={(e) => attach(e.target.files?.[0])} />
+      <Button variant="outline" className="w-full" onClick={() => ref.current?.click()} disabled={busy}>
+        {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileUp className="h-4 w-4" />} Attach annotated card (PDF)
+      </Button>
+    </>
   );
 }
