@@ -242,6 +242,11 @@ function InfoTab({ parcel }: { parcel: ParcelFeature }) {
           <ExternalLink className="h-4 w-4" /> View property record card
         </Button>
         <RecordCardViewer pin={p.Parcel} open={cardOpen} onOpenChange={setCardOpen} />
+        <Button variant="outline" className="w-full md:hidden" asChild>
+          <a href={`${recordCardUrl(p.Parcel)}&dl=1`} download={`record-card-${p.Parcel}.pdf`}>
+            <Download className="h-4 w-4" /> Download record card to device
+          </a>
+        </Button>
         <AttachPdfButton parcelId={p.Parcel} />
         <Button variant="outline" className="w-full" asChild>
           <a
