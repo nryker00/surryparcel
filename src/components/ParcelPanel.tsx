@@ -542,3 +542,46 @@ function PhotosTab({ parcelId }: { parcelId: string }) {
     </div>
   );
 }
+
+const isPdf = (path: string) => path.toLowerCase().endsWith(".pdf");
+
+// Attach an annotated property record card (or any PDF) to this parcel's files.
+function AttachPdfButton({ parcelId }: { parcelId: string }) {
+  const qc = useQueryClient();
+  const ref = useRef<HTMLInputElement>(null);
+  const [busy, setBusy] = useState(false);
+  const attach = async (file: File | undefined) => {
+    if (!file) return;
+    if (file.type !== "application/pdf" && !isPdf(file.name)) {
+      toast.error("Please choose a PDF file");
+      return;
+    }
+    setBusy(true);
+    try {
+      const { data: u } = await supabase.auth.getUser();
+      if (!u.user) throw new Error("Not signed in");
+      const path = `${u.user.id}/${parcelId}/${crypto.randomUUID()}.pdf`;
+      const { error } = await supabase.storage.from("parcel-photos").upload(path, file, { contentType: "application/pdf" });
+      if (error) throw error;
+      const { error: e2 } = await supabase
+        .from("parcel_photos")
+        .insert({ parcel_id: parcelId, storage_path: path, caption: "Annotated record card" });
+      if (e2) throw e2;
+      toast.success("Annotated card attached to this parcel");
+      qc.invalidateQueries({ queryKey: ["photos"] });
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Upload failed");
+    } finally {
+      setBusy(false);
+      if (ref.current) ref.current.value = "";
+    }
+  };
+  return (
+    <>
+      <input ref={ref} type="file" accept="application/pdf,.pdf" className="hidden" onChange={(e) => attach(e.target.files?.[0])} />
+      <Button variant="outline" className="w-full" onClick={() => ref.current?.click()} disabled={busy}>
+        {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileUp className="h-4 w-4" />} Attach annotated card (PDF)
+      </Button>
+    </>
+  );
+}
