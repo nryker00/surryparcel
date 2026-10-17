@@ -80,13 +80,13 @@ export async function flushQueue(): Promise<number> {
           const { error } = await supabase.from("parcel_notes").insert(it.payload);
           if (error) throw error;
         } else if (it.kind === "pdf") {
-          const { error } = await supabase.storage.from("parcel-photos").upload(it.storage_path, it.blob, { contentType: "application/pdf", upsert: true });
-          if (error) throw error;
-          const { error: rowError } = await supabase.from("parcel_photos").upsert({
+          const { error } = await supabase.storage.from("parcel-photos").upload(it.storage_path, it.blob, { contentType: "application/pdf" });
+          if (error && String(error.statusCode) !== "409" && !/already exists|duplicate/i.test(error.message)) throw error;
+          const { error: rowError } = await supabase.from("parcel_photos").insert({
             id: it.row_id, user_id: it.user_id, parcel_id: it.parcel_id,
             storage_path: it.storage_path, caption: "Annotated record card",
           });
-          if (rowError) throw rowError;
+          if (rowError && rowError.code !== "23505") throw rowError;
         } else {
           const path = `${u.user.id}/${it.parcel_id}/${crypto.randomUUID()}.${it.ext}`;
           const { error } = await supabase.storage.from("parcel-photos").upload(path, it.blob, { contentType: it.type });

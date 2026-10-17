@@ -24,13 +24,17 @@ export async function attachParcelPdf(file: File, parcelId: string): Promise<"up
   };
   if (!navigator.onLine) return queue();
   try {
-    const uploaded = await supabase.storage.from("parcel-photos").upload(path, blob, { contentType: "application/pdf", upsert: true });
-    if (uploaded.error) throw uploaded.error;
-    const saved = await supabase.from("parcel_photos").upsert(payload);
-    if (saved.error) throw saved.error;
+    const uploaded = await supabase.storage.from("parcel-photos").upload(path, blob, { contentType: "application/pdf" });
+    if (uploaded.error && !isExistingFile(uploaded.error)) throw uploaded.error;
+    const saved = await supabase.from("parcel_photos").insert(payload);
+    if (saved.error && saved.error.code !== "23505") throw saved.error;
     return "uploaded";
   } catch (error) {
     if (isNetworkError(error)) return queue();
     throw error;
   }
+}
+
+export function isExistingFile(error: { message: string; statusCode?: string | number }) {
+  return String(error.statusCode) === "409" || /already exists|duplicate/i.test(error.message);
 }
