@@ -20,7 +20,9 @@ const pdf = () => ({ arrayBuffer: vi.fn().mockResolvedValue(new TextEncoder().en
 it("uploads buffered PDF bytes with the annotated-card caption", async () => {
   const file = pdf();
   expect(await attachParcelPdf(file, "498900549968")).toBe("uploaded");
-  const [path, blob, options] = api.upload.mock.calls[0];
+  const call = api.upload.mock.calls[0];
+  if (!call) throw new Error("Expected a PDF upload");
+  const [path, blob, options] = call;
   expect(path).toMatch(/^owner\/498900549968\/.*\.pdf$/);
   expect(blob).toBeInstanceOf(Blob);
   expect(blob).not.toBe(file);
@@ -31,7 +33,9 @@ it("uploads buffered PDF bytes with the annotated-card caption", async () => {
 it("retains buffered bytes and original owner on failed fetch", async () => {
   api.upload.mockRejectedValue(new TypeError("Failed to fetch"));
   expect(await attachParcelPdf(pdf(), "498900549968")).toBe("queued");
-  expect(api.enqueue).toHaveBeenCalledWith(expect.objectContaining({ kind: "pdf", user_id: "owner", parcel_id: "498900549968", blob: expect.any(Blob), storage_path: api.upload.mock.calls[0][0] }));
+  const call = api.upload.mock.calls[0];
+  if (!call) throw new Error("Expected an upload attempt");
+  expect(api.enqueue).toHaveBeenCalledWith(expect.objectContaining({ kind: "pdf", user_id: "owner", parcel_id: "498900549968", blob: expect.any(Blob), storage_path: call[0] }));
 });
 it("queues an offline PDF without attempting upload", async () => {
   Object.defineProperty(navigator, "onLine", { value: false, configurable: true });

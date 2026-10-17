@@ -35,6 +35,6 @@ export async function attachParcelPdf(file: File, parcelId: string): Promise<"up
   }
 }
 
-export function isExistingFile(error: { message: string; statusCode?: string | number }) {
+export function isExistingFile(error: { message: string; statusCode?: string | number | undefined }) {
   return String(error.statusCode) === "409" || /already exists|duplicate/i.test(error.message);
 }
