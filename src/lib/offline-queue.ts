@@ -17,7 +17,8 @@ export type QueuedNote = {
   };
 };
 export type QueuedPhoto = { id: string; kind: "photo"; created: number; parcel_id: string; blob: Blob; ext: string; type: string };
-export type QueueItem = QueuedNote | QueuedPhoto;
+export type QueuedPdf = { id: string; kind: "pdf"; created: number; parcel_id: string; blob: Blob; user_id: string; storage_path: string; row_id: string };
+export type QueueItem = QueuedNote | QueuedPhoto | QueuedPdf;
 
 const DB = "surry-field-queue";
 const STORE = "items";
@@ -47,7 +48,7 @@ export const onQueueChange = (fn: () => void) => {
   return () => window.removeEventListener(EVT, fn);
 };
 
-export async function enqueue(item: Omit<QueuedNote, "id" | "created"> | Omit<QueuedPhoto, "id" | "created">) {
+export async function enqueue(item: Omit<QueuedNote, "id" | "created"> | Omit<QueuedPhoto, "id" | "created"> | Omit<QueuedPdf, "id" | "created">) {
   await tx("readwrite", (s) => s.put({ ...item, id: crypto.randomUUID(), created: Date.now() }));
   notify();
 }
@@ -73,10 +74,19 @@ export async function flushQueue(): Promise<number> {
     if (!u.user) return 0;
     const items = (await listQueue()).sort((a, b) => a.created - b.created);
     for (const it of items) {
+      if (it.kind === "pdf" && it.user_id !== u.user.id) continue;
       try {
         if (it.kind === "note") {
           const { error } = await supabase.from("parcel_notes").insert(it.payload);
           if (error) throw error;
+        } else if (it.kind === "pdf") {
+          const { error } = await supabase.storage.from("parcel-photos").upload(it.storage_path, it.blob, { contentType: "application/pdf" });
+          if (error && String(error.statusCode) !== "409" && !/already exists|duplicate/i.test(error.message)) throw error;
+          const { error: rowError } = await supabase.from("parcel_photos").insert({
+            id: it.row_id, user_id: it.user_id, parcel_id: it.parcel_id,
+            storage_path: it.storage_path, caption: "Annotated record card",
+          });
+          if (rowError && rowError.code !== "23505") throw rowError;
         } else {
           const path = `${u.user.id}/${it.parcel_id}/${crypto.randomUUID()}.${it.ext}`;
           const { error } = await supabase.storage.from("parcel-photos").upload(path, it.blob, { contentType: it.type });
@@ -88,6 +98,7 @@ export async function flushQueue(): Promise<number> {
         sent++;
       } catch (e) {
         if (isNetworkError(e)) break; // still offline — try later
+        if (it.kind === "pdf") continue; // Keep annotated cards available for a later retry.
         await removeItem(it.id); // permanently rejected; don't block the queue
         console.error("Dropped queued item", e);
       }
