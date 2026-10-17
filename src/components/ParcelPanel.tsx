@@ -1,4 +1,5 @@
 import { compressImage } from "@/lib/compress-image";
+import { attachParcelPdf } from "@/lib/pdf-attachment";
 import { useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Camera, ChevronDown, Copy, Download, PencilRuler, ExternalLink, FileText, FileUp, Flag, ImagePlus, Loader2, Trash2, TriangleAlert, X } from "lucide-react";
@@ -563,16 +564,9 @@ function AttachPdfButton({ parcelId }: { parcelId: string }) {
     }
     setBusy(true);
     try {
-      const { data: u } = await supabase.auth.getUser();
-      if (!u.user) throw new Error("Not signed in");
-      const path = `${u.user.id}/${parcelId}/${crypto.randomUUID()}.pdf`;
-      const { error } = await supabase.storage.from("parcel-photos").upload(path, file, { contentType: "application/pdf" });
-      if (error) throw error;
-      const { error: e2 } = await supabase
-        .from("parcel_photos")
-        .insert({ parcel_id: parcelId, storage_path: path, caption: "Annotated record card" });
-      if (e2) throw e2;
-      toast.success("Annotated card attached to this parcel");
+      const result = await attachParcelPdf(file, parcelId);
+      if (result === "queued") toast("Card saved on this device — upload will retry automatically");
+      else toast.success("Annotated card attached to this parcel");
       qc.invalidateQueries({ queryKey: ["photos"] });
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Upload failed");
