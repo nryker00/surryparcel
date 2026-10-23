@@ -7,3 +7,7 @@ export function readNotificationEmail(metadata: Record<string, unknown>): string
   const result = notificationEmailSchema.safeParse(metadata['notification_email']);
   return result.success ? result.data : '';
 }
+
+export function readAutomaticExports(metadata: Record<string, unknown>): boolean {
+  return metadata['automatic_exports_enabled'] === true && Boolean(readNotificationEmail(metadata));
+}
