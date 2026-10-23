@@ -35,7 +35,7 @@ function ParcelExport({ parcelId, notes = [], files = [], expiresAt }: Props) {
 
 export const template = {
   component: ParcelExport,
-  subject: (data) => `Parcel ${data.parcelId || 'export'} — saved notes and files`,
+  subject: (data) => `Parcel ${data['parcelId'] || 'export'} — saved notes and files`,
   displayName: 'Parcel notes and files',
   previewData: {
     parcelId: 'Sample parcel',

@@ -9,7 +9,7 @@ import { loadEnv } from "vite";
 import path from "node:path";
 
 // Server-only configuration; never include these values in browser defines.
-Object.assign(process.env, loadEnv(process.env.NODE_ENV || "development", process.cwd(), ""));
+Object.assign(process.env, loadEnv(process.env['NODE_ENV'] || "development", process.cwd(), ""));
 
 export default defineConfig({
   tanstackStart: {
