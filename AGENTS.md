@@ -19,3 +19,4 @@
 - Map search validation normalizes numeric and string parcel query values and ignores unsupported types, because the router JSON-parses unquoted numeric links.
 - PDF attachments are buffered before upload and network failures queue owner-bound blobs with stable file and row IDs; this avoids cloud-file streams, cross-account retries, and duplicate attachments.
 - App emails use the managed server-only template helper; delivery and suppression stay platform-managed with no email queues or email tables in the app.
+- The notification recipient preference lives in the signed-in user's auth metadata, separate from the login email; it is never used for permissions and creates no email tables.
