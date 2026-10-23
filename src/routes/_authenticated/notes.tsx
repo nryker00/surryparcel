@@ -11,6 +11,7 @@ import { NOTE_TAGS, notesQuery, notesToCsv, recentPhotosQuery, reviewsQuery } fr
 import { cn } from "@/lib/utils";
 import { RoutePlanner } from "@/components/RoutePlanner";
 import { EditNote } from "@/components/EditNote";
+import { NotificationEmail } from "@/components/NotificationEmail";
 
 export const Route = createFileRoute("/_authenticated/notes")({
   head: () => ({
@@ -84,6 +85,8 @@ function NotesPage() {
             <Download className="h-4 w-4" /> Export CSV
           </Button>
         </div>
+
+        <NotificationEmail />
 
         <div className="relative mt-6">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
