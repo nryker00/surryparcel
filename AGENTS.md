@@ -17,7 +17,7 @@
 - Saved-note editing uses one shared dialog in both note views and updates the existing row through the user-scoped client, preserving creation time and retention.
 - Sketch subarea anchors use a browser-safe active-end helper, so reversing point order changes the next subarea start consistently.
 - Map search validation normalizes numeric and string parcel query values and ignores unsupported types, because the router JSON-parses unquoted numeric links.
-- PDF attachments are buffered before upload and network failures queue owner-bound blobs with stable file and row IDs; this avoids cloud-file streams, cross-account retries, and duplicate attachments.
+- New notes, photos, sketches, and buffered PDFs commit to the device queue before background upload; owner-bound stable IDs and retained failures prevent cross-account retries, duplicates, and lost saves. Legacy unowned queue entries are never uploaded automatically.
 - App emails use the managed server-only template helper; delivery and suppression stay platform-managed with no email queues or email tables in the app.
 - The notification recipient preference lives in the signed-in user's auth metadata, separate from the login email; it is never used for permissions and creates no email tables.
 - Automatic note/file exports run as one daily server-scheduled digest per opted-in user, deleting only the exported rows after a confirmed send; storage files stay for retention cleanup so signed links work.
