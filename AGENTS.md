@@ -20,3 +20,4 @@
 - PDF attachments are buffered before upload and network failures queue owner-bound blobs with stable file and row IDs; this avoids cloud-file streams, cross-account retries, and duplicate attachments.
 - App emails use the managed server-only template helper; delivery and suppression stay platform-managed with no email queues or email tables in the app.
 - The notification recipient preference lives in the signed-in user's auth metadata, separate from the login email; it is never used for permissions and creates no email tables.
+- Automatic note/file exports run as one daily server-scheduled digest per opted-in user, deleting only the exported rows after a confirmed send; storage files stay for retention cleanup so signed links work.

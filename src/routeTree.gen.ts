@@ -17,6 +17,7 @@ import { Route as AuthenticatedMapRouteImport } from './routes/_authenticated/ma
 import { Route as AuthenticatedNotesRouteImport } from './routes/_authenticated/notes'
 import { Route as ApiPublicCountyGisRouteImport } from './routes/api/public/county-gis'
 import { Route as ApiPublicRecordCardRouteImport } from './routes/api/public/record-card'
+import { Route as ApiPublicJobsEmailDigestRouteImport } from './routes/api/public/jobs/email-digest'
 import { Route as LovableEmailTransactionalPreviewRouteImport } from './routes/lovable/email/transactional/preview'
 
 const IndexRoute = IndexRouteImport.update({
@@ -58,6 +59,12 @@ const ApiPublicRecordCardRoute = ApiPublicRecordCardRouteImport.update({
   path: '/api/public/record-card',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicJobsEmailDigestRoute =
+  ApiPublicJobsEmailDigestRouteImport.update({
+    id: '/api/public/jobs/email-digest',
+    path: '/api/public/jobs/email-digest',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const LovableEmailTransactionalPreviewRoute =
   LovableEmailTransactionalPreviewRouteImport.update({
     id: '/lovable/email/transactional/preview',
@@ -73,6 +80,7 @@ export interface FileRoutesByFullPath {
   '/notes': typeof AuthenticatedNotesRoute
   '/api/public/county-gis': typeof ApiPublicCountyGisRoute
   '/api/public/record-card': typeof ApiPublicRecordCardRoute
+  '/api/public/jobs/email-digest': typeof ApiPublicJobsEmailDigestRoute
   '/lovable/email/transactional/preview': typeof LovableEmailTransactionalPreviewRoute
 }
 export interface FileRoutesByTo {
@@ -83,6 +91,7 @@ export interface FileRoutesByTo {
   '/notes': typeof AuthenticatedNotesRoute
   '/api/public/county-gis': typeof ApiPublicCountyGisRoute
   '/api/public/record-card': typeof ApiPublicRecordCardRoute
+  '/api/public/jobs/email-digest': typeof ApiPublicJobsEmailDigestRoute
   '/lovable/email/transactional/preview': typeof LovableEmailTransactionalPreviewRoute
 }
 export interface FileRoutesById {
@@ -95,6 +104,7 @@ export interface FileRoutesById {
   '/_authenticated/notes': typeof AuthenticatedNotesRoute
   '/api/public/county-gis': typeof ApiPublicCountyGisRoute
   '/api/public/record-card': typeof ApiPublicRecordCardRoute
+  '/api/public/jobs/email-digest': typeof ApiPublicJobsEmailDigestRoute
   '/lovable/email/transactional/preview': typeof LovableEmailTransactionalPreviewRoute
 }
 export interface FileRouteTypes {
@@ -107,6 +117,7 @@ export interface FileRouteTypes {
     | '/notes'
     | '/api/public/county-gis'
     | '/api/public/record-card'
+    | '/api/public/jobs/email-digest'
     | '/lovable/email/transactional/preview'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -117,6 +128,7 @@ export interface FileRouteTypes {
     | '/notes'
     | '/api/public/county-gis'
     | '/api/public/record-card'
+    | '/api/public/jobs/email-digest'
     | '/lovable/email/transactional/preview'
   id:
     | '__root__'
@@ -128,6 +140,7 @@ export interface FileRouteTypes {
     | '/_authenticated/notes'
     | '/api/public/county-gis'
     | '/api/public/record-card'
+    | '/api/public/jobs/email-digest'
     | '/lovable/email/transactional/preview'
   fileRoutesById: FileRoutesById
 }
@@ -137,6 +150,7 @@ export interface RootRouteChildren {
   AuthRoute: typeof AuthRoute
   ApiPublicCountyGisRoute: typeof ApiPublicCountyGisRoute
   ApiPublicRecordCardRoute: typeof ApiPublicRecordCardRoute
+  ApiPublicJobsEmailDigestRoute: typeof ApiPublicJobsEmailDigestRoute
   LovableEmailTransactionalPreviewRoute: typeof LovableEmailTransactionalPreviewRoute
 }
 
@@ -198,6 +212,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicRecordCardRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/jobs/email-digest': {
+      id: '/api/public/jobs/email-digest'
+      path: '/api/public/jobs/email-digest'
+      fullPath: '/api/public/jobs/email-digest'
+      preLoaderRoute: typeof ApiPublicJobsEmailDigestRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/lovable/email/transactional/preview': {
       id: '/lovable/email/transactional/preview'
       path: '/lovable/email/transactional/preview'
@@ -229,6 +250,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthRoute: AuthRoute,
   ApiPublicCountyGisRoute: ApiPublicCountyGisRoute,
   ApiPublicRecordCardRoute: ApiPublicRecordCardRoute,
+  ApiPublicJobsEmailDigestRoute: ApiPublicJobsEmailDigestRoute,
   LovableEmailTransactionalPreviewRoute: LovableEmailTransactionalPreviewRoute,
 }
 export const routeTree = rootRouteImport

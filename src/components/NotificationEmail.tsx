@@ -105,7 +105,7 @@ function RecipientForm({ userId, email: savedEmail, enabled }: { userId: string;
         {activate.isError && <p role="alert" className="text-destructive">{activate.error instanceof Error ? activate.error.message : 'Couldn’t save export preference. Try again.'}</p>}
         {validationError || save.isError ? (
           <p role="alert" className="text-destructive">{validationError || (save.error instanceof Error ? save.error.message : 'Couldn’t save your email. Try again.')}</p>
-        ) : <p className="text-muted-foreground">{!savedEmail ? 'Save an email address to enable exports. ' : ''}{enabled ? 'Export preference enabled. ' : ''}Automatic sending is not connected yet.</p>}
+        ) : <p className="text-muted-foreground">{!savedEmail ? 'Save an email address to enable exports. ' : ''}{enabled ? 'Active: notes and files older than 24 hours are emailed as one digest, then cleared. No email is sent when there is nothing new.' : 'Automatic exports are off.'}</p>}
       </div>
     </form>
   );
