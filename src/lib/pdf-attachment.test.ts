@@ -17,25 +17,18 @@ beforeEach(() => {
 });
 const pdf = () => ({ arrayBuffer: vi.fn().mockResolvedValue(new TextEncoder().encode("%PDF-1.4 annotated").buffer) }) as unknown as File;
 
-it("uploads buffered PDF bytes with the annotated-card caption", async () => {
+it("saves buffered PDF bytes locally without waiting for a cloud upload", async () => {
   const file = pdf();
-  expect(await attachParcelPdf(file, "498900549968")).toBe("uploaded");
-  const call = api.upload.mock.calls[0];
-  if (!call) throw new Error("Expected a PDF upload");
-  const [path, blob, options] = call;
-  expect(path).toMatch(/^owner\/498900549968\/.*\.pdf$/);
-  expect(blob).toBeInstanceOf(Blob);
-  expect(blob).not.toBe(file);
+  expect(await attachParcelPdf(file, "498900549968")).toBe("queued");
+  expect(api.upload).not.toHaveBeenCalled();
+  expect(api.insert).not.toHaveBeenCalled();
+  expect(api.enqueue).toHaveBeenCalledWith(expect.objectContaining({
+    kind: "pdf", user_id: "owner", parcel_id: "498900549968", blob: expect.any(Blob),
+    storage_path: expect.stringMatching(/^owner\/498900549968\/.*\.pdf$/),
+  }));
+  const blob = api.enqueue.mock.calls[0]?.[0].blob;
   expect(blob.size).toBe(18);
-  expect(options.contentType).toBe("application/pdf");
-  expect(api.insert).toHaveBeenCalledWith(expect.objectContaining({ parcel_id: "498900549968", caption: "Annotated record card", user_id: "owner" }));
-});
-it("retains buffered bytes and original owner on failed fetch", async () => {
-  api.upload.mockRejectedValue(new TypeError("Failed to fetch"));
-  expect(await attachParcelPdf(pdf(), "498900549968")).toBe("queued");
-  const call = api.upload.mock.calls[0];
-  if (!call) throw new Error("Expected an upload attempt");
-  expect(api.enqueue).toHaveBeenCalledWith(expect.objectContaining({ kind: "pdf", user_id: "owner", parcel_id: "498900549968", blob: expect.any(Blob), storage_path: call[0] }));
+  expect(blob).not.toBe(file);
 });
 it("queues an offline PDF without attempting upload", async () => {
   Object.defineProperty(navigator, "onLine", { value: false, configurable: true });
