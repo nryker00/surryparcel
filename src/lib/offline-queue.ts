@@ -6,6 +6,7 @@ export type QueuedNote = {
   id: string;
   kind: "note";
   created: number;
+  user_id?: string;
   payload: {
     parcel_id: string;
     parcel_owner: string | null;
@@ -16,7 +17,7 @@ export type QueuedNote = {
     tags: string[];
   };
 };
-export type QueuedPhoto = { id: string; kind: "photo"; created: number; parcel_id: string; blob: Blob; ext: string; type: string };
+export type QueuedPhoto = { id: string; kind: "photo"; created: number; user_id?: string; parcel_id: string; blob: Blob; ext: string; type: string };
 export type QueuedPdf = { id: string; kind: "pdf"; created: number; parcel_id: string; blob: Blob; user_id: string; storage_path: string; row_id: string };
 export type QueueItem = QueuedNote | QueuedPhoto | QueuedPdf;
 
@@ -36,9 +37,11 @@ function db(): Promise<IDBDatabase> {
 async function tx<T>(mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBRequest<T>): Promise<T> {
   const d = await db();
   return new Promise((res, rej) => {
-    const req = fn(d.transaction(STORE, mode).objectStore(STORE));
-    req.onsuccess = () => res(req.result);
-    req.onerror = () => rej(req.error);
+    const transaction = d.transaction(STORE, mode);
+    const req = fn(transaction.objectStore(STORE));
+    transaction.oncomplete = () => { d.close(); res(req.result); };
+    transaction.onerror = () => { d.close(); rej(transaction.error); };
+    transaction.onabort = () => { d.close(); rej(transaction.error ?? new Error("Device storage is unavailable")); };
   });
 }
 
@@ -49,7 +52,11 @@ export const onQueueChange = (fn: () => void) => {
 };
 
 export async function enqueue(item: Omit<QueuedNote, "id" | "created"> | Omit<QueuedPhoto, "id" | "created"> | Omit<QueuedPdf, "id" | "created">) {
-  await tx("readwrite", (s) => s.put({ ...item, id: crypto.randomUUID(), created: Date.now() }));
+  const { data, error } = await supabase.auth.getSession();
+  if (error || !data.session?.user) throw new Error("Please sign in before saving on this device.");
+  const userId = data.session.user.id;
+  if (item.user_id && item.user_id !== userId) throw new Error("This file belongs to another account.");
+  await tx("readwrite", (s) => s.put({ ...item, user_id: userId, id: crypto.randomUUID(), created: Date.now() }));
   notify();
 }
 
@@ -74,33 +81,31 @@ export async function flushQueue(): Promise<number> {
     if (!u.user) return 0;
     const items = (await listQueue()).sort((a, b) => a.created - b.created);
     for (const it of items) {
-      if (it.kind === "pdf" && it.user_id !== u.user.id) continue;
+      if (!it.user_id || it.user_id !== u.user.id) continue;
       try {
         if (it.kind === "note") {
-          const { error } = await supabase.from("parcel_notes").insert(it.payload);
+          const { error } = await supabase.from("parcel_notes").upsert({ ...it.payload, id: it.id, user_id: it.user_id, created_at: new Date(it.created).toISOString() }, { onConflict: "id" });
           if (error) throw error;
         } else if (it.kind === "pdf") {
           const { error } = await supabase.storage.from("parcel-photos").upload(it.storage_path, it.blob, { contentType: "application/pdf" });
           if (error && String(error.statusCode) !== "409" && !/already exists|duplicate/i.test(error.message)) throw error;
           const { error: rowError } = await supabase.from("parcel_photos").insert({
             id: it.row_id, user_id: it.user_id, parcel_id: it.parcel_id,
-            storage_path: it.storage_path, caption: "Annotated record card",
+            storage_path: it.storage_path, caption: "Annotated record card", created_at: new Date(it.created).toISOString(),
           });
           if (rowError && rowError.code !== "23505") throw rowError;
         } else {
-          const path = `${u.user.id}/${it.parcel_id}/${crypto.randomUUID()}.${it.ext}`;
+          const path = `${u.user.id}/${it.parcel_id}/${it.id}.${it.ext}`;
           const { error } = await supabase.storage.from("parcel-photos").upload(path, it.blob, { contentType: it.type });
-          if (error) throw error;
-          const { error: e2 } = await supabase.from("parcel_photos").insert({ parcel_id: it.parcel_id, storage_path: path });
+          if (error && String(error.statusCode) !== "409" && !/already exists|duplicate/i.test(error.message)) throw error;
+          const { error: e2 } = await supabase.from("parcel_photos").upsert({ id: it.id, user_id: it.user_id, parcel_id: it.parcel_id, storage_path: path, created_at: new Date(it.created).toISOString() }, { onConflict: "id" });
           if (e2) throw e2;
         }
         await removeItem(it.id);
         sent++;
       } catch (e) {
         if (isNetworkError(e)) break; // still offline — try later
-        if (it.kind === "pdf") continue; // Keep annotated cards available for a later retry.
-        await removeItem(it.id); // permanently rejected; don't block the queue
-        console.error("Dropped queued item", e);
+        console.error("Saved item is waiting for a later upload attempt", e);
       }
     }
   } finally {

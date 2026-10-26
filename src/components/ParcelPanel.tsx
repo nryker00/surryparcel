@@ -23,7 +23,7 @@ import { RecordCardViewer } from "@/components/RecordCardViewer";
 import { NOTE_TAGS, photosQuery, reviewsQuery, type ParcelNote } from "@/lib/notes";
 import { obxfQuery } from "@/lib/obxf";
 import { cn } from "@/lib/utils";
-import { enqueue, isNetworkError } from "@/lib/offline-queue";
+import { enqueue } from "@/lib/offline-queue";
 import { EditNote } from "@/components/EditNote";
 
 export function ParcelPanel({
@@ -325,22 +325,14 @@ function NotesTab({ parcel, notes }: { parcel: ParcelFeature; notes: ParcelNote[
         body: body.trim(),
         tags,
       };
-      try {
-        if (!navigator.onLine) throw new Error("offline");
-        const { error } = await supabase.from("parcel_notes").insert(payload);
-        if (error) throw error;
-        return "saved";
-      } catch (e) {
-        if (!isNetworkError(e)) throw e;
-        await enqueue({ kind: "note", payload });
-        return "queued";
-      }
+      await enqueue({ kind: "note", payload });
+      return "queued";
     },
     onSuccess: (r) => {
       setBody("");
       setTags([]);
       qc.invalidateQueries({ queryKey: ["notes"] });
-      if (r === "queued") toast("No signal — note saved on this device and will upload automatically");
+      if (r === "queued") toast("Note saved on this device — uploading in the background");
       else toast.success("Note saved");
     },
     onError: (e: Error) => toast.error(e.message),
@@ -405,32 +397,15 @@ function PhotosTab({ parcelId }: { parcelId: string }) {
   const upload = async (files: FileList | File[] | null) => {
     if (!files?.length) return;
     setUploading(true);
-    const list = await Promise.all(Array.from(files).map((f) => compressImage(f)));
-    const queueRest = async (from: number) => {
-      for (const file of list.slice(from)) {
+    const list = Array.from(files);
+    try {
+      for (const original of list) {
+        const file = await compressImage(original);
         await enqueue({ kind: "photo", parcel_id: parcelId, blob: file, ext: file.name.split(".").pop() || "jpg", type: file.type });
       }
-      toast("No signal — photo saved on this device and will upload automatically");
-    };
-    let i = 0;
-    try {
-      if (!navigator.onLine) return await queueRest(0);
-      const { data: u } = await supabase.auth.getUser();
-      if (!u.user) throw new Error("Not signed in");
-      for (; i < list.length; i++) {
-        const file = list[i]!;
-        const ext = file.name.split(".").pop() || "jpg";
-        const path = `${u.user.id}/${parcelId}/${crypto.randomUUID()}.${ext}`;
-        const { error } = await supabase.storage.from("parcel-photos").upload(path, file, { contentType: file.type });
-        if (error) throw error;
-        const { error: e2 } = await supabase.from("parcel_photos").insert({ parcel_id: parcelId, storage_path: path });
-        if (e2) throw e2;
-      }
-      toast.success("Photo uploaded");
-      qc.invalidateQueries({ queryKey: ["photos"] });
+      toast.success("Photos saved on this device — uploading in the background");
     } catch (e) {
-      if (isNetworkError(e)) await queueRest(i);
-      else toast.error(e instanceof Error ? e.message : "Upload failed");
+      toast.error(e instanceof Error ? e.message : "Couldn't save on this device");
     } finally {
       setUploading(false);
       if (input.current) input.current.value = "";
@@ -565,7 +540,7 @@ function AttachPdfButton({ parcelId }: { parcelId: string }) {
     setBusy(true);
     try {
       const result = await attachParcelPdf(file, parcelId);
-      if (result === "queued") toast("Card saved on this device — upload will retry automatically");
+      if (result === "queued") toast("Card saved on this device — uploading in the background");
       else toast.success("Annotated card attached to this parcel");
       qc.invalidateQueries({ queryKey: ["photos"] });
     } catch (e) {

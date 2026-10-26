@@ -24,7 +24,7 @@ export function SyncStatus() {
     };
     const off = () => setOnline(false);
     sync();
-    const unsub = onQueueChange(refresh);
+    const unsub = onQueueChange(() => { refresh(); void sync(); });
     window.addEventListener("online", sync);
     window.addEventListener("offline", off);
     const t = setInterval(sync, 30000);

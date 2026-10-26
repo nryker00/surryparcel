@@ -6,3 +6,6 @@
 - [x] Edit saved notes from the parcel and notes list.
 - [x] Start new sketch subareas at the active open end.
 - [x] Verify the changes with tests and signed-in interactions.
+- [x] Save new notes, photos, and PDFs locally before background upload.
+- [ ] Verify background saving and retries.
+- [ ] Offline map packs deferred beyond this limited-credit change.

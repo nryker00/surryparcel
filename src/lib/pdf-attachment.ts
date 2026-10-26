@@ -1,5 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
-import { enqueue, isNetworkError } from "@/lib/offline-queue";
+import { enqueue } from "@/lib/offline-queue";
 
 /** Materialize cloud-provider files before handing their bytes to storage. */
 export async function attachParcelPdf(file: File, parcelId: string): Promise<"uploaded" | "queued"> {
@@ -22,17 +22,7 @@ export async function attachParcelPdf(file: File, parcelId: string): Promise<"up
     await enqueue({ kind: "pdf", parcel_id: parcelId, blob, user_id: userId, storage_path: path, row_id: id });
     return "queued" as const;
   };
-  if (!navigator.onLine) return queue();
-  try {
-    const uploaded = await supabase.storage.from("parcel-photos").upload(path, blob, { contentType: "application/pdf" });
-    if (uploaded.error && !isExistingFile(uploaded.error)) throw uploaded.error;
-    const saved = await supabase.from("parcel_photos").insert(payload);
-    if (saved.error && saved.error.code !== "23505") throw saved.error;
-    return "uploaded";
-  } catch (error) {
-    if (isNetworkError(error)) return queue();
-    throw error;
-  }
+  return queue();
 }
 
 export function isExistingFile(error: { message: string; statusCode?: string | number | undefined }) {
