@@ -7,5 +7,6 @@
 - [x] Start new sketch subareas at the active open end.
 - [x] Verify the changes with tests and signed-in interactions.
 - [x] Save new notes, photos, and PDFs locally before background upload.
-- [ ] Verify background saving and retries.
-- [ ] Offline map packs deferred beyond this limited-credit change.
+- [x] Verify local PDF saving and background retry with a signed-in flow and passing tests.
+
+Deferred scope: offline map packs were not implemented in this limited-credit change.
