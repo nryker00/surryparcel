@@ -1,4 +1,5 @@
 # Requested changes
+- [x] Bypass the landing page and verify direct map entry with sign-in preserved.
 - [x] Buffer Google Drive PDF attachments and retry failed uploads from the offline queue.
 - [x] Verify PDF upload and queue behavior with tests and a signed-in attachment flow.
 - [x] Handle plain numeric parcel links without crashing and verify the reported URL.
