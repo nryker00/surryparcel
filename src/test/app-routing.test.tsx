@@ -17,7 +17,7 @@ vi.mock("@/integrations/supabase/client", () => ({
 
 function renderAt(path: string) {
   // The document shell belongs to SSR, not the testing-library div.
-  routeTree.update({ shellComponent: undefined });
+  routeTree.options.shellComponent = undefined;
   const queryClient = new QueryClient();
   const router = createRouter({
     routeTree,
