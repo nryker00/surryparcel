@@ -4,6 +4,7 @@ import { cleanup, render, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { routeTree } from "@/routeTree.gen";
+import { Route as rootRoute } from "@/routes/__root";
 
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
@@ -17,7 +18,7 @@ vi.mock("@/integrations/supabase/client", () => ({
 
 function renderAt(path: string) {
   // The document shell belongs to SSR, not the testing-library div.
-  routeTree.options.shellComponent = undefined;
+  rootRoute.options.shellComponent = undefined;
   const queryClient = new QueryClient();
   const router = createRouter({
     routeTree,
