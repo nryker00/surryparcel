@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Loader2, Plus, Trash2, Undo2, ZoomIn, ZoomOut } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Loader2, Maximize2, Minimize2, PenTool, Plus, SlidersHorizontal, Trash2, Undo2, ZoomIn, ZoomOut } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -157,6 +157,11 @@ export function SketchDialog({
   const [len, setLen] = useState("");
   const [moveMode, setMoveMode] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [penMode, setPenMode] = useState(false);
+  const [expanded, setExpanded] = useState(false);
+  const [toolsOpen, setToolsOpen] = useState(false);
+  const workspaceRef = useRef<HTMLDivElement | null>(null);
+  const pointerRef = useRef<number | null>(null);
   const [pend, setPend] = useState<Pt>({ x: 0, y: 0 }); // offset of the line being placed
   const [sagDeg, setSagDeg] = useState(0); // curve angle in degrees
   const [view, setView] = useState<{ zoom: number; x: number; y: number } | null>(null); // preview zoom/pan
@@ -331,6 +336,41 @@ export function SketchDialog({
     return { zoom: nz, x: clamp(cx - nw / 2, b.x, b.x + b.w - nw), y: clamp(cy - nh / 2, b.y, b.y + b.h - nh) };
   });
 
+  const sketchPoint = (x: number, y: number) => {
+    const matrix = svgRef.current?.getScreenCTM();
+    if (!matrix) return null;
+    const point = new DOMPoint(x, y).matrixTransform(matrix.inverse());
+    return { x: Math.round(point.x), y: Math.round(point.y) };
+  };
+  const endPointer = () => {
+    pointerRef.current = null;
+    dragRef.current = null;
+    labelDragRef.current = null;
+  };
+  const toggleExpanded = async () => {
+    if (expanded) {
+      if (document.fullscreenElement === workspaceRef.current) await document.exitFullscreen().catch(() => {});
+      setExpanded(false);
+      setToolsOpen(false);
+      return;
+    }
+    setExpanded(true);
+    try { await workspaceRef.current?.requestFullscreen?.(); } catch { /* Full-window layout remains available in Chrome/PWA. */ }
+  };
+  useEffect(() => {
+    if (!open) {
+      setExpanded(false); setToolsOpen(false); endPointer();
+      if (document.fullscreenElement === workspaceRef.current) void document.exitFullscreen().catch(() => {});
+    }
+  }, [open]);
+  useEffect(() => {
+    const changed = () => {
+      if (!document.fullscreenElement) { setExpanded(false); setToolsOpen(false); }
+    };
+    document.addEventListener("fullscreenchange", changed);
+    return () => document.removeEventListener("fullscreenchange", changed);
+  }, []);
+
   // Wheel zoom — native non-passive listener, anchored at the cursor
   useEffect(() => {
     setView(null);
@@ -361,25 +401,55 @@ export function SketchDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[95vh] max-w-3xl overflow-y-auto" onKeyDown={(e) => {
+      <DialogContent ref={workspaceRef} aria-describedby={undefined}
+        className={cn("max-h-[95dvh] max-w-3xl overflow-y-auto", expanded && "sketch-fullscreen")}
+        onEscapeKeyDown={(e) => { if (expanded) { e.preventDefault(); void toggleExpanded(); } }}
+        onKeyDown={(e) => {
         const k: Record<string, [number, number]> = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] };
         if ((e.target as HTMLElement).closest("[role=listbox],[role=combobox]")) return;
         if (k[e.key]) { e.preventDefault(); step(...k[e.key]!); }
         else if (e.key === "Enter") { e.preventDefault(); ok(); }
       }}>
-        <DialogHeader><DialogTitle>Area sketch — <span className="font-mono">{parcelId}</span></DialogTitle></DialogHeader>
-        <div className="grid gap-4 md:grid-cols-[1fr_260px]">
-          <div className="relative aspect-square w-full rounded-md border bg-card">
-            <svg ref={svgRef} viewBox={vb} className="h-full w-full select-none"
-              style={{ touchAction: zoom > 1 ? "none" : undefined, cursor: zoom > 1 ? "grab" : undefined }}
+        <DialogHeader className="min-w-0 pr-7 text-left">
+          <DialogTitle className="text-sm">Area sketch — <span className="font-mono break-all">{parcelId}</span></DialogTitle>
+          <div className="flex flex-wrap gap-1">
+            <Button size="sm" variant={penMode ? "default" : "outline"} aria-pressed={penMode} onClick={() => { setPenMode(!penMode); endPointer(); }}><PenTool className="h-4 w-4" /> S Pen</Button>
+            <Button size="sm" variant="outline" onClick={() => void toggleExpanded()} aria-label={expanded ? "Exit full screen sketch" : "Full screen sketch"} title={expanded ? "Exit full screen" : "Full screen"}>{expanded ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}</Button>
+            {expanded && <Button size="sm" variant={toolsOpen ? "secondary" : "outline"} className="md:hidden" aria-label="Sketch tools" aria-expanded={toolsOpen} onClick={() => setToolsOpen(!toolsOpen)}><SlidersHorizontal className="h-4 w-4" /></Button>}
+          </div>
+        </DialogHeader>
+        <div className={cn("grid gap-4 md:grid-cols-[1fr_260px]", expanded && "min-h-0 flex-1 grid-cols-1 gap-2")}>
+          <div className={cn("min-w-0 space-y-2", expanded && "flex min-h-0 flex-col space-y-0 gap-2")}>
+          <div className={cn("relative aspect-square w-full rounded-md border bg-card", expanded && "min-h-0 flex-1 aspect-auto")}>
+            <svg ref={svgRef} viewBox={vb} aria-label="Sketch drawing area" className={cn("h-full w-full select-none touch-none", penMode ? "cursor-crosshair" : zoom > 1 && "cursor-grab")}
+              onClickCapture={(e) => { if (penMode && (e.nativeEvent as PointerEvent).pointerType === "touch") { e.preventDefault(); e.stopPropagation(); } }}
+              onPointerDownCapture={(e) => {
+                if (e.pointerType === "pen") { setPenMode(true); endPointer(); }
+                if ((penMode && e.pointerType === "touch") || (pointerRef.current !== null && pointerRef.current !== e.pointerId)) {
+                  e.preventDefault(); e.stopPropagation();
+                }
+              }}
               onPointerDown={(e) => {
                 panMovedRef.current = false;
-                if (zoom <= 1) return;
-                const rect = svgRef.current!.getBoundingClientRect();
-                dragRef.current = { sx: e.clientX, sy: e.clientY, x: view!.x, y: view!.y, scale: bW / zoom / rect.width };
-                svgRef.current!.setPointerCapture(e.pointerId);
+                const svg = svgRef.current;
+                if (!svg) return;
+                if (e.pointerType === "pen" && !isManual(cur) && !isClosed(cur)) {
+                  const point = sketchPoint(e.clientX, e.clientY);
+                  if (!point) return;
+                  if (moveMode && cur.pts.length === 1) update((s) => ({ ...s, start: point, pts: [point] }));
+                  else { setPend({ x: point.x - lastPt.x, y: point.y - lastPt.y }); setSagDeg(0); }
+                  e.preventDefault();
+                  return;
+                }
+                if (zoom <= 1 || !view) return;
+                const matrix = svg.getScreenCTM();
+                if (!matrix) return;
+                dragRef.current = { sx: e.clientX, sy: e.clientY, x: view.x, y: view.y, scale: 1 / matrix.a };
+                pointerRef.current = e.pointerId;
+                svg.setPointerCapture(e.pointerId);
               }}
               onPointerMove={(e) => {
+                if (pointerRef.current !== e.pointerId || (penMode && e.pointerType === "touch")) return;
                 const ld = labelDragRef.current;
                 if (ld) {
                   const dx = ld.dx + (e.clientX - ld.sx) * ld.scale, dy = ld.dy + (e.clientY - ld.sy) * ld.scale;
@@ -394,7 +464,9 @@ export function SketchDialog({
                 const dx = (e.clientX - d.sx) * d.scale, dy = (e.clientY - d.sy) * d.scale;
                 setView((v0) => (v0 ? { ...v0, x: clamp(d.x - dx, b.x, b.x + b.w - nw), y: clamp(d.y - dy, b.y, b.y + b.h - nh) } : v0));
               }}
-              onPointerUp={() => { dragRef.current = null; labelDragRef.current = null; }}
+              onPointerUp={(e) => { if (pointerRef.current === e.pointerId) endPointer(); }}
+              onPointerCancel={(e) => { if (pointerRef.current === e.pointerId) endPointer(); }}
+              onLostPointerCapture={(e) => { if (pointerRef.current === e.pointerId) endPointer(); }}
             >
               <defs>
                 <pattern id="grid5" width="5" height="5" patternUnits="userSpaceOnUse">
@@ -419,9 +491,12 @@ export function SketchDialog({
                       return <text x={cx} y={cy} fontSize={fs} textAnchor="middle" fontWeight="bold" fill="var(--foreground)" style={{ cursor: "move", touchAction: "none" }}
                         onPointerDown={(e) => {
                           e.stopPropagation(); setActive(i);
-                          const rect = svgRef.current!.getBoundingClientRect();
-                          labelDragRef.current = { i, sx: e.clientX, sy: e.clientY, dx: s.label?.dx ?? 0, dy: s.label?.dy ?? 0, scale: vw / rect.width };
-                          svgRef.current!.setPointerCapture(e.pointerId);
+                          const svg = svgRef.current;
+                          const matrix = svg?.getScreenCTM();
+                          if (!svg || !matrix) return;
+                          pointerRef.current = e.pointerId;
+                          labelDragRef.current = { i, sx: e.clientX, sy: e.clientY, dx: s.label?.dx ?? 0, dy: s.label?.dy ?? 0, scale: 1 / matrix.a };
+                          svg.setPointerCapture(e.pointerId);
                         }}>{s.code} {fmt(area(r))}sf</text>;
                     })()}
                     {i === active && !closed && s.pts.length > 1 && <circle cx={s.pts[0]!.x} cy={s.pts[0]!.y} r={fs * 0.25} fill="none" stroke="var(--accent)" strokeWidth={fs * 0.08} />}
@@ -445,9 +520,9 @@ export function SketchDialog({
             </div>
           </div>
           {!isManual(cur) && (
-            <div className="space-y-2">
-              <Input inputMode="decimal" placeholder="Length in feet" value={len} onChange={(e) => setLen(e.target.value)} className="font-mono" />
-              <div className="grid grid-cols-3 gap-1">
+            <div className={cn("space-y-2", expanded && "flex shrink-0 items-center gap-3 space-y-0")}>
+              <Input aria-label="Length in feet" inputMode="decimal" placeholder="Length in feet" value={len} onChange={(e) => setLen(e.target.value)} className={cn("font-mono", expanded && "min-w-0 flex-1")} />
+              <div className={cn("grid grid-cols-3 gap-1", expanded && "w-44 shrink-0")}>
                 <span />
                 <Button variant="secondary" onClick={() => step(0, -1)} aria-label="Up"><ArrowUp className="h-4 w-4" /></Button>
                 <span />
@@ -461,8 +536,9 @@ export function SketchDialog({
               </div>
             </div>
           )}
+          </div>
 
-          <div className="space-y-3">
+          <div className={cn("space-y-3", expanded && "min-h-0 overflow-y-auto md:block", expanded && !toolsOpen && "hidden", expanded && toolsOpen && "absolute right-2 top-24 bottom-2 z-10 w-[260px] max-w-[calc(100%-1rem)] rounded-md border bg-background p-3 shadow-panel md:static md:w-auto md:max-w-none md:border-0 md:p-0 md:shadow-none")}>
             <div className="space-y-1">
               <p className="text-xs font-medium text-muted-foreground">Subareas</p>
               {sections.map((s, i) => (
