@@ -39,7 +39,7 @@ it("palm touch cannot drag a label after pen input enables palm rejection", () =
   openSketch();
   for (const direction of ["Right", "Down", "Left"]) {
     fireEvent.change(screen.getByLabelText("Length in feet"), { target: { value: "20" } });
-    fireEvent.click(screen.getByRole("button", { name: direction, exact: true }));
+    fireEvent.click(screen.getByRole("button", { name: new RegExp(`^${direction}$`) }));
     fireEvent.click(screen.getByRole("button", { name: "OK — place line" }));
   }
   fireEvent.click(screen.getByRole("button", { name: "Close shape" }));
@@ -57,7 +57,7 @@ it("palm touch cannot drag a label after pen input enables palm rejection", () =
 
 it("keeps a pending wall when entering and leaving the full-window fallback", async () => {
   openSketch();
-  fireEvent.click(screen.getByRole("button", { name: "Right", exact: true }));
+  fireEvent.click(screen.getByRole("button", { name: /^Right$/ }));
   const svg = screen.getByLabelText("Sketch drawing area");
   const before = svg.querySelector("path[stroke-dasharray]")?.getAttribute("d");
   fireEvent.click(screen.getByRole("button", { name: "Full screen sketch" }));

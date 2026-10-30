@@ -570,7 +570,7 @@ export function SketchDialog({
               <p className="text-xs font-medium text-muted-foreground">Code</p>
               <Select value={cur.code} onValueChange={(v) => update((s) => ({ ...s, code: v }))}>
                 <SelectTrigger className="font-mono"><SelectValue /></SelectTrigger>
-                <SelectContent container={expanded ? workspaceRef.current : undefined} className="z-[1100]">
+                <SelectContent container={expanded ? workspaceRef.current : null} className="z-[1100]">
                   {SUBAREA_CODES.map((c) => <SelectItem key={c.code} value={c.code} className="font-mono">{c.code} — {c.label}</SelectItem>)}
                 </SelectContent>
               </Select>
