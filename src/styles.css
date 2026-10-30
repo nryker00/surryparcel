@@ -122,6 +122,19 @@
 }
 
 /* Leaflet chrome tuned to the design system */
+.pen-inspection-crosshair::before,
+.pen-inspection-crosshair::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  background: var(--primary);
+  box-shadow: 0 0 0 1px var(--card);
+}
+.pen-inspection-crosshair::before { width: 22px; height: 2px; }
+.pen-inspection-crosshair::after { width: 2px; height: 22px; }
+
 .sketch-fullscreen,
 .sketch-fullscreen:fullscreen {
   position: fixed;
