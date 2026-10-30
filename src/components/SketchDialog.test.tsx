@@ -65,3 +65,16 @@ it("keeps a pending wall when entering and leaving the full-window fallback", as
   expect(svg.querySelector("path[stroke-dasharray]")?.getAttribute("d")).toBe(before);
   expect(screen.getByRole("button", { name: "OK — place line" })).toBeEnabled();
 });
+
+it("tracks a pen drag to a foot-snapped endpoint and rejects a second pointer", () => {
+  openSketch();
+  const svg = screen.getByLabelText("Sketch drawing area");
+  fireEvent.pointerDown(svg, { pointerType: "pen", pointerId: 3, clientX: 10, clientY: 0 });
+  fireEvent.pointerMove(svg, { pointerType: "pen", pointerId: 3, clientX: 25.2, clientY: 0.2 });
+  fireEvent.pointerDown(svg, { pointerType: "pen", pointerId: 4, clientX: 80, clientY: 0 });
+  fireEvent.pointerMove(svg, { pointerType: "touch", pointerId: 5, clientX: 90, clientY: 0 });
+  fireEvent.pointerUp(svg, { pointerType: "pen", pointerId: 3 });
+  fireEvent.click(screen.getByRole("button", { name: "OK — place line" }));
+  expect(svg.textContent).toContain("25'");
+  expect(svg.textContent).not.toContain("80'");
+});
