@@ -146,6 +146,7 @@
   max-width: none;
   max-height: none;
   transform: none;
+  translate: none;
   border-radius: 0;
   overflow: hidden;
   padding: max(0.75rem, env(safe-area-inset-top)) max(0.75rem, env(safe-area-inset-right)) max(0.75rem, env(safe-area-inset-bottom)) max(0.75rem, env(safe-area-inset-left));
