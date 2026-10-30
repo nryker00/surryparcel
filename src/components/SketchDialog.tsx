@@ -539,7 +539,7 @@ export function SketchDialog({
                 <Button variant="secondary" onClick={() => step(0, -1)} aria-label="Up"><ArrowUp className="h-4 w-4" /></Button>
                 <span />
                 <Button variant="secondary" onClick={() => step(-1, 0)} aria-label="Left"><ArrowLeft className="h-4 w-4" /></Button>
-                {!moveMode && <Button className="h-auto" onClick={ok} disabled={!hasPend}><span className="text-xs font-medium leading-tight">OK — place line</span></Button>}
+                {!moveMode && <Button className="h-auto px-1" aria-label="OK — place line" onClick={ok} disabled={!hasPend}><span className="text-xs font-medium leading-tight whitespace-normal">OK<br />place line</span></Button>}
                 {moveMode && <span />}
                 <Button variant="secondary" onClick={() => step(1, 0)} aria-label="Right"><ArrowRight className="h-4 w-4" /></Button>
                 <span />

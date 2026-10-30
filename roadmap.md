@@ -1,8 +1,8 @@
 # Requested changes
-- [ ] Add S Pen hover magnification and parcel air inspection without changing selection.
-- [ ] Finish and verify S Pen sketching and full-screen controls.
-- [ ] Add S Pen sketch input, palm rejection, and a full-screen drawing workspace.
-- [ ] Verify sketch interactions and full-screen layout.
+- [x] Add S Pen hover magnification and parcel air inspection without changing selection.
+- [x] Finish and verify S Pen sketching and full-screen controls.
+- [x] Add S Pen sketch input, palm rejection, and a full-screen drawing workspace.
+- [x] Verify sketch interactions and full-screen layout.
 - [x] Bypass the landing page and verify direct map entry with sign-in preserved.
 - [x] Buffer Google Drive PDF attachments and retry failed uploads from the offline queue.
 - [x] Verify PDF upload and queue behavior with tests and a signed-in attachment flow.
