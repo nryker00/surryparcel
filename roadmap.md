@@ -1,4 +1,6 @@
 # Requested changes
+- [ ] Add S Pen hover magnification and parcel air inspection without changing selection.
+- [ ] Finish and verify S Pen sketching and full-screen controls.
 - [ ] Add S Pen sketch input, palm rejection, and a full-screen drawing workspace.
 - [ ] Verify sketch interactions and full-screen layout.
 - [x] Bypass the landing page and verify direct map entry with sign-in preserved.
