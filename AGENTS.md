@@ -18,6 +18,8 @@
 - Saved-note editing uses one shared dialog in both note views and updates the existing row through the user-scoped client, preserving creation time and retention.
 - Sketch subarea anchors use a browser-safe active-end helper, so reversing point order changes the next subarea start consistently.
 - Sketch pen input previews foot-snapped endpoints for explicit OK confirmation; pointer-owned drags reject touch in pen mode, and full-screen uses the browser API with a full-window fallback to preserve the same draft.
+- S Pen Air inspection uses a noninteractive Leaflet lens and debounced, stale-response-guarded county lookups; hovering never changes parcel selection or history.
+- Sketch dropdowns portal inside the workspace in full-screen mode so native fullscreen does not hide the code picker.
 - Map search validation normalizes numeric and string parcel query values and ignores unsupported types, because the router JSON-parses unquoted numeric links.
 - New notes, photos, sketches, and buffered PDFs commit to the device queue before background upload; owner-bound stable IDs and retained failures prevent cross-account retries, duplicates, and lost saves. Legacy unowned queue entries are never uploaded automatically.
 - App emails use the managed server-only template helper; delivery and suppression stay platform-managed with no email queues or email tables in the app.

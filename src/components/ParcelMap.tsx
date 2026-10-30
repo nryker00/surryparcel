@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import type * as Leaflet from "leaflet";
 import "leaflet/dist/leaflet.css";
-import { LocateFixed, Loader2, Maximize2, Minus, Plus, Ruler, Undo2, X } from "lucide-react";
+import { LocateFixed, Loader2, Maximize2, Minus, Plus, Ruler, ScanEye, Undo2, X } from "lucide-react";
+import { PenInspection } from "@/components/PenInspection";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 const debounce = (fn: () => void, ms: number) => { let t: ReturnType<typeof setTimeout> | undefined; return () => { clearTimeout(t); t = setTimeout(fn, ms); }; };
@@ -37,6 +38,7 @@ export function ParcelMap({ notes, selected, onSelect }: Props) {
   const [zoomHint, setZoomHint] = useState(false);
   const [loading, setLoading] = useState(false);
   const [locating, setLocating] = useState(false);
+  const [airInspection, setAirInspection] = useState(true);
   const [measure, setMeasure] = useState<"off" | "distance" | "area">("off");
   const [pts, setPts] = useState<[number, number][]>([]);
   const measureRef = useRef(measure);
@@ -430,6 +432,7 @@ export function ParcelMap({ notes, selected, onSelect }: Props) {
   return (
     <div className="relative h-full w-full">
       <div ref={el} className="h-full w-full" />
+      {ready && mapRef.current && LRef.current && <PenInspection map={mapRef.current} L={LRef.current} enabled={airInspection && measure === "off"} />}
       <div className="pointer-events-none absolute inset-x-0 top-[3.75rem] z-[500] flex justify-center">
         {zoomHint && !selected && (
           <div className="rounded-full bg-ink/85 px-3 py-1 text-xs font-medium text-ink-foreground">
@@ -483,22 +486,26 @@ export function ParcelMap({ notes, selected, onSelect }: Props) {
       )}
       <div className="absolute bottom-6 right-2.5 z-[500] flex flex-col overflow-hidden rounded-full border bg-card shadow-panel">
         {[
+          { label: "S Pen Air inspection", icon: <ScanEye className="h-5 w-5" />, active: airInspection, on: () => setAirInspection((value) => !value) },
           { label: "Measure distance or area", icon: <Ruler className="h-5 w-5" />, active: measure !== "off", on: () => { setMeasure(measure === "off" ? "distance" : "off"); setPts([]); } },
           { label: "Zoom to my location", icon: locating ? <Loader2 className="h-5 w-5 animate-spin" /> : <LocateFixed className="h-5 w-5" />, on: () => locate(false) },
           { label: "Zoom to county boundary", icon: <Maximize2 className="h-5 w-5" />, on: () => { const b = countyBounds.current; if (b) mapRef.current?.fitBounds(b, { padding: [24, 24] }); } },
           { label: "Zoom in", icon: <Plus className="h-5 w-5" />, on: () => mapRef.current?.zoomIn(), fine: true },
           { label: "Zoom out", icon: <Minus className="h-5 w-5" />, on: () => mapRef.current?.zoomOut(), fine: true },
         ].map((b) => (
-          <button
+          <Button
             key={b.label}
             type="button"
             aria-label={b.label}
             title={b.label}
+            variant="ghost"
+            size="icon"
+            aria-pressed={b.active}
             onClick={b.on}
-            className={`flex h-11 w-11 items-center justify-center border-b last:border-0 transition-colors ${b.fine ? "pointer-coarse:hidden" : ""} ${b.active ? "bg-primary text-primary-foreground" : "text-foreground hover:bg-muted"}`}
+            className={`flex h-11 w-11 rounded-none items-center justify-center border-b last:border-0 transition-colors ${b.fine ? "pointer-coarse:hidden" : ""} ${b.active ? "bg-primary text-primary-foreground" : "text-foreground hover:bg-muted"}`}
           >
             {b.icon}
-          </button>
+          </Button>
         ))}
       </div>
     </div>

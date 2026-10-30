@@ -161,6 +161,7 @@ export function SketchDialog({
   const [expanded, setExpanded] = useState(false);
   const [toolsOpen, setToolsOpen] = useState(false);
   const workspaceRef = useRef<HTMLDivElement | null>(null);
+  const penDownRef = useRef(false);
   const pointerRef = useRef<number | null>(null);
   const [pend, setPend] = useState<Pt>({ x: 0, y: 0 }); // offset of the line being placed
   const [sagDeg, setSagDeg] = useState(0); // curve angle in degrees
@@ -343,6 +344,7 @@ export function SketchDialog({
     return { x: Math.round(point.x), y: Math.round(point.y) };
   };
   const endPointer = () => {
+    penDownRef.current = false;
     pointerRef.current = null;
     dragRef.current = null;
     labelDragRef.current = null;
@@ -407,7 +409,8 @@ export function SketchDialog({
         onKeyDown={(e) => {
         const k: Record<string, [number, number]> = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] };
         if ((e.target as HTMLElement).closest("[role=listbox],[role=combobox]")) return;
-        if (k[e.key]) { e.preventDefault(); step(...k[e.key]!); }
+        const direction = k[e.key];
+        if (direction) { e.preventDefault(); step(...direction); }
         else if (e.key === "Enter") { e.preventDefault(); ok(); }
       }}>
         <DialogHeader className="min-w-0 pr-7 text-left">
@@ -424,10 +427,11 @@ export function SketchDialog({
             <svg ref={svgRef} viewBox={vb} aria-label="Sketch drawing area" className={cn("h-full w-full select-none touch-none", penMode ? "cursor-crosshair" : zoom > 1 && "cursor-grab")}
               onClickCapture={(e) => { if (penMode && (e.nativeEvent as PointerEvent).pointerType === "touch") { e.preventDefault(); e.stopPropagation(); } }}
               onPointerDownCapture={(e) => {
-                if (e.pointerType === "pen") { setPenMode(true); endPointer(); }
                 if ((penMode && e.pointerType === "touch") || (pointerRef.current !== null && pointerRef.current !== e.pointerId)) {
                   e.preventDefault(); e.stopPropagation();
+                  return;
                 }
+                if (e.pointerType === "pen") setPenMode(true);
               }}
               onPointerDown={(e) => {
                 panMovedRef.current = false;
@@ -436,6 +440,9 @@ export function SketchDialog({
                 if (e.pointerType === "pen" && !isManual(cur) && !isClosed(cur)) {
                   const point = sketchPoint(e.clientX, e.clientY);
                   if (!point) return;
+                  pointerRef.current = e.pointerId;
+                  penDownRef.current = true;
+                  svg.setPointerCapture(e.pointerId);
                   if (moveMode && cur.pts.length === 1) update((s) => ({ ...s, start: point, pts: [point] }));
                   else { setPend({ x: point.x - lastPt.x, y: point.y - lastPt.y }); setSagDeg(0); }
                   e.preventDefault();
@@ -450,6 +457,11 @@ export function SketchDialog({
               }}
               onPointerMove={(e) => {
                 if (pointerRef.current !== e.pointerId || (penMode && e.pointerType === "touch")) return;
+                if (penDownRef.current && e.pointerType === "pen" && !moveMode) {
+                  const point = sketchPoint(e.clientX, e.clientY);
+                  if (point) setPend({ x: point.x - lastPt.x, y: point.y - lastPt.y });
+                  return;
+                }
                 const ld = labelDragRef.current;
                 if (ld) {
                   const dx = ld.dx + (e.clientX - ld.sx) * ld.scale, dy = ld.dy + (e.clientY - ld.sy) * ld.scale;
@@ -527,7 +539,7 @@ export function SketchDialog({
                 <Button variant="secondary" onClick={() => step(0, -1)} aria-label="Up"><ArrowUp className="h-4 w-4" /></Button>
                 <span />
                 <Button variant="secondary" onClick={() => step(-1, 0)} aria-label="Left"><ArrowLeft className="h-4 w-4" /></Button>
-                {!moveMode && <Button className="h-auto" onClick={ok} disabled={!hasPend}><span className="text-xs font-medium leading-tight">OK — place line</span></Button>}
+                {!moveMode && <Button className="h-auto px-1" aria-label="OK — place line" onClick={ok} disabled={!hasPend}><span className="text-xs font-medium leading-tight whitespace-normal">OK<br />place line</span></Button>}
                 {moveMode && <span />}
                 <Button variant="secondary" onClick={() => step(1, 0)} aria-label="Right"><ArrowRight className="h-4 w-4" /></Button>
                 <span />
@@ -558,7 +570,7 @@ export function SketchDialog({
               <p className="text-xs font-medium text-muted-foreground">Code</p>
               <Select value={cur.code} onValueChange={(v) => update((s) => ({ ...s, code: v }))}>
                 <SelectTrigger className="font-mono"><SelectValue /></SelectTrigger>
-                <SelectContent className="z-[1100]">
+                <SelectContent container={expanded ? workspaceRef.current : null} className="z-[1100]">
                   {SUBAREA_CODES.map((c) => <SelectItem key={c.code} value={c.code} className="font-mono">{c.code} — {c.label}</SelectItem>)}
                 </SelectContent>
               </Select>
@@ -617,7 +629,7 @@ export function SketchDialog({
 
             <div className="flex gap-2">
               <Button variant="ghost" onClick={reset}>Clear</Button>
-              <Button className="flex-1" onClick={save} disabled={!anyClosed || saving}>
+              <Button className="flex-1" onClick={save} disabled={!anyClosed || saving || hasPend}>
                 {saving && <Loader2 className="h-4 w-4 animate-spin" />} Save to parcel
               </Button>
             </div>

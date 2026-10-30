@@ -39,7 +39,7 @@ it("palm touch cannot drag a label after pen input enables palm rejection", () =
   openSketch();
   for (const direction of ["Right", "Down", "Left"]) {
     fireEvent.change(screen.getByLabelText("Length in feet"), { target: { value: "20" } });
-    fireEvent.click(screen.getByRole("button", { name: direction, exact: true }));
+    fireEvent.click(screen.getByRole("button", { name: new RegExp(`^${direction}$`) }));
     fireEvent.click(screen.getByRole("button", { name: "OK — place line" }));
   }
   fireEvent.click(screen.getByRole("button", { name: "Close shape" }));
@@ -57,11 +57,24 @@ it("palm touch cannot drag a label after pen input enables palm rejection", () =
 
 it("keeps a pending wall when entering and leaving the full-window fallback", async () => {
   openSketch();
-  fireEvent.click(screen.getByRole("button", { name: "Right", exact: true }));
+  fireEvent.click(screen.getByRole("button", { name: /^Right$/ }));
   const svg = screen.getByLabelText("Sketch drawing area");
   const before = svg.querySelector("path[stroke-dasharray]")?.getAttribute("d");
   fireEvent.click(screen.getByRole("button", { name: "Full screen sketch" }));
   fireEvent.click(screen.getByRole("button", { name: "Exit full screen sketch" }));
   expect(svg.querySelector("path[stroke-dasharray]")?.getAttribute("d")).toBe(before);
   expect(screen.getByRole("button", { name: "OK — place line" })).toBeEnabled();
+});
+
+it("tracks a pen drag to a foot-snapped endpoint and rejects a second pointer", () => {
+  openSketch();
+  const svg = screen.getByLabelText("Sketch drawing area");
+  fireEvent.pointerDown(svg, { pointerType: "pen", pointerId: 3, clientX: 10, clientY: 0 });
+  fireEvent.pointerMove(svg, { pointerType: "pen", pointerId: 3, clientX: 25.2, clientY: 0.2 });
+  fireEvent.pointerDown(svg, { pointerType: "pen", pointerId: 4, clientX: 80, clientY: 0 });
+  fireEvent.pointerMove(svg, { pointerType: "touch", pointerId: 5, clientX: 90, clientY: 0 });
+  fireEvent.pointerUp(svg, { pointerType: "pen", pointerId: 3 });
+  fireEvent.click(screen.getByRole("button", { name: "OK — place line" }));
+  expect(svg.textContent).toContain("25'");
+  expect(svg.textContent).not.toContain("80'");
 });

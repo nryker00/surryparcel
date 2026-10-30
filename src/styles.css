@@ -122,6 +122,19 @@
 }
 
 /* Leaflet chrome tuned to the design system */
+.pen-inspection-crosshair::before,
+.pen-inspection-crosshair::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  background: var(--primary);
+  box-shadow: 0 0 0 1px var(--card);
+}
+.pen-inspection-crosshair::before { width: 22px; height: 2px; }
+.pen-inspection-crosshair::after { width: 2px; height: 22px; }
+
 .sketch-fullscreen,
 .sketch-fullscreen:fullscreen {
   position: fixed;
@@ -133,6 +146,7 @@
   max-width: none;
   max-height: none;
   transform: none;
+  translate: none !important;
   border-radius: 0;
   overflow: hidden;
   padding: max(0.75rem, env(safe-area-inset-top)) max(0.75rem, env(safe-area-inset-right)) max(0.75rem, env(safe-area-inset-bottom)) max(0.75rem, env(safe-area-inset-left));
