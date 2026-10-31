@@ -3,6 +3,11 @@ import { describe, expect, it } from "vitest";
 import { mapSearchSchema } from "./map-search";
 
 describe("parcel link validation", () => {
+  it("allows only the Find Me and Search shortcut actions", () => {
+    expect(mapSearchSchema.parse(defaultParseSearch("?action=locate")).action).toBe("locate");
+    expect(mapSearchSchema.parse(defaultParseSearch("?action=search")).action).toBe("search");
+    expect(mapSearchSchema.parse(defaultParseSearch("?action=elsewhere")).action).toBeUndefined();
+  });
   it("opens the reported unquoted numeric parcel link", () => {
     expect(mapSearchSchema.parse(defaultParseSearch("?parcel=498900549968"))).toEqual({ parcel: "498900549968" });
   });

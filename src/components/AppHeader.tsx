@@ -23,13 +23,13 @@ export function AppHeader() {
       <nav className="flex shrink-0 items-center gap-0.5 sm:gap-1">
         <SyncStatus />
         <ScreenAwake />
-        <Link to="/map" className={tab} activeProps={{ className: "bg-ink-foreground/15 !text-ink-foreground" }}>
+        <Link to="/map" aria-label="Map" title="Map" className={tab} activeProps={{ className: "bg-ink-foreground/15 !text-ink-foreground" }}>
           <MapIcon className="h-4 w-4" /> <span className="hidden sm:inline">Map</span>
         </Link>
-        <Link to="/notes" className={tab} activeProps={{ className: "bg-ink-foreground/15 !text-ink-foreground" }}>
+        <Link to="/notes" aria-label="Notes" title="Notes" className={tab} activeProps={{ className: "bg-ink-foreground/15 !text-ink-foreground" }}>
           <NotebookPen className="h-4 w-4" /> <span className="hidden sm:inline">Notes</span>
         </Link>
-        <Link to="/history" className={tab} activeProps={{ className: "bg-ink-foreground/15 !text-ink-foreground" }}>
+        <Link to="/history" aria-label="History" title="History" className={tab} activeProps={{ className: "bg-ink-foreground/15 !text-ink-foreground" }}>
           <History className="h-4 w-4" /> <span className="hidden sm:inline">History</span>
         </Link>
         <Button
