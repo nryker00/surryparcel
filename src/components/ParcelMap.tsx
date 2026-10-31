@@ -15,11 +15,13 @@ type Props = {
   notes: ParcelNote[];
   selected: ParcelFeature | null;
   onSelect: (f: ParcelFeature | null) => void;
+  launchLocate?: boolean;
 };
 
 const cssVar = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 
-export function ParcelMap({ notes, selected, onSelect }: Props) {
+export function ParcelMap({ notes, selected, onSelect, launchLocate = false }: Props) {
+  const launchUsed = useRef(false);
   const el = useRef<HTMLDivElement>(null);
   const mapRef = useRef<Leaflet.Map | null>(null);
   const LRef = useRef<typeof Leaflet | null>(null);
@@ -403,6 +405,14 @@ export function ParcelMap({ notes, selected, onSelect }: Props) {
     window.addEventListener("keydown", k);
     return () => window.removeEventListener("keydown", k);
   }, []);
+
+  useEffect(() => {
+    if (!ready || !launchLocate || launchUsed.current) return;
+    launchUsed.current = true;
+    locate(false);
+    // Locate reads the initialized map refs; only the launch signal triggers it.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready, launchLocate]);
 
   function locate(silent = false) {
     const L = LRef.current;

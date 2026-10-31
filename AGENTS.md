@@ -25,3 +25,4 @@
 - App emails use the managed server-only template helper; delivery and suppression stay platform-managed with no email queues or email tables in the app.
 - The notification recipient preference lives in the signed-in user's auth metadata, separate from the login email; it is never used for permissions and creates no email tables.
 - Automatic note/file exports run as one daily server-scheduled digest per opted-in user, deleting only the exported rows after a confirmed send; storage files stay for retention cleanup so signed links work.
+- Phone enhancements use browser-only optional APIs: screen wake lock is explicitly toggled and released on hiding/unmount; haptics run after confirmed actions; manifest shortcuts preserve only allowlisted intents across sign-in, without service workers.

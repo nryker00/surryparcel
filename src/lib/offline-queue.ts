@@ -1,6 +1,7 @@
 // Offline field queue: notes and photos saved while signal is down are kept in
 // the browser (IndexedDB) and uploaded automatically once back online.
 import { supabase } from "@/integrations/supabase/client";
+import { fieldHaptic } from "@/lib/haptics";
 
 export type QueuedNote = {
   id: string;
@@ -57,6 +58,7 @@ export async function enqueue(item: Omit<QueuedNote, "id" | "created"> | Omit<Qu
   const userId = data.session.user.id;
   if (item.user_id && item.user_id !== userId) throw new Error("This file belongs to another account.");
   await tx("readwrite", (s) => s.put({ ...item, user_id: userId, id: crypto.randomUUID(), created: Date.now() }));
+  fieldHaptic("save");
   notify();
 }
 
