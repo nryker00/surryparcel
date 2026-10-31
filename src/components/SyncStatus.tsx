@@ -3,6 +3,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { CloudOff, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 import { flushQueue, listQueue, onQueueChange } from "@/lib/offline-queue";
+import { Button } from "@/components/ui/button";
 
 /** Header pill showing offline status / items waiting to upload; auto-syncs when back online. */
 export function SyncStatus() {
@@ -38,14 +39,15 @@ export function SyncStatus() {
 
   if (online && !pending) return null;
   return (
-    <button
+    <Button variant="ghost" size="sm"
       onClick={() => flushQueue().then(() => listQueue().then((q) => setPending(q.length)))}
-      className="inline-flex items-center gap-1 rounded-full bg-accent px-2.5 py-1 text-xs font-semibold text-accent-foreground"
+      className="inline-flex h-8 shrink-0 items-center gap-1 rounded-md bg-accent px-1.5 text-xs font-semibold text-accent-foreground sm:px-2.5"
+      aria-label={`${online ? "" : "Offline. "}${pending} items waiting to upload`}
       title="Items saved on this device will upload when you have signal"
     >
       {online ? <RefreshCw className="h-3.5 w-3.5" /> : <CloudOff className="h-3.5 w-3.5" />}
-      {online ? "" : "Offline"}
-      {pending > 0 && ` ${pending} waiting`}
-    </button>
+      {!online && <span className="hidden sm:inline">Offline</span>}
+      {pending > 0 && <span>{pending}<span className="hidden sm:inline"> waiting</span></span>}
+    </Button>
   );
 }

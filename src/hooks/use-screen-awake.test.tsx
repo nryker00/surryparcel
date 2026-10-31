@@ -8,7 +8,12 @@ describe("screen awake", () => {
     let visible = "visible";
     vi.spyOn(document, "visibilityState", "get").mockImplementation(() => visible as DocumentVisibilityState);
     const release = vi.fn().mockResolvedValue(undefined);
-    const request = vi.fn().mockImplementation(async () => ({ released: false, release, addEventListener: vi.fn() }));
+    const request = vi.fn().mockImplementation(async () => {
+      const lock = new EventTarget() as EventTarget & { released: boolean; release: () => Promise<void> };
+      lock.released = false;
+      lock.release = async () => { release(); lock.released = true; lock.dispatchEvent(new Event("release")); };
+      return lock;
+    });
     Object.defineProperty(navigator, "wakeLock", { configurable: true, value: { request } });
     const { result } = renderHook(() => useScreenAwake());
     expect(request).not.toHaveBeenCalled();
@@ -18,8 +23,13 @@ describe("screen awake", () => {
     visible = "hidden";
     act(() => document.dispatchEvent(new Event("visibilitychange")));
     expect(release).toHaveBeenCalledTimes(1);
+    visible = "visible";
+    act(() => document.dispatchEvent(new Event("visibilitychange")));
+    await waitFor(() => expect(request).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(result.current.active).toBe(true));
     act(() => result.current.toggle());
     expect(result.current.active).toBe(false);
+    expect(release).toHaveBeenCalledTimes(2);
   });
   it("reports rejection without pretending the display is held awake", async () => {
     Object.defineProperty(navigator, "wakeLock", { configurable: true, value: { request: vi.fn().mockRejectedValue(new Error("Battery policy")) } });
