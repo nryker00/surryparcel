@@ -198,14 +198,16 @@ export function SketchDialog({
   const bend = (dir: number) => {
     setSagDeg((v) => Math.max(-175, Math.min(175, v + dir * 5)));
   };
-  const ok = () => {
-    if (!hasPend || isClosed(cur)) return;
-    const hitsCorner = sections.some((s) => !isManual(s) && s.pts.some((p) => Math.hypot(p.x - pendEnd.x, p.y - pendEnd.y) < 0.01));
+  const ok = (offset?: Pt) => {
+    const o = offset ?? pend;
+    if (Math.hypot(o.x, o.y) <= 0.001 || isClosed(cur)) return;
+    const end = { x: lastPt.x + o.x, y: lastPt.y + o.y };
+    const hitsCorner = sections.some((s) => !isManual(s) && s.pts.some((p) => Math.hypot(p.x - end.x, p.y - end.y) < 0.01));
     if (hitsCorner) fieldHaptic("snap");
     update((s) => {
       if (isClosed(s)) return s;
       const last = s.pts[s.pts.length - 1]!;
-      return { ...s, pts: [...s.pts, ...arcPts(last, { x: last.x + pend.x, y: last.y + pend.y }, sagFt(Math.hypot(pend.x, pend.y), sagDeg))] };
+      return { ...s, pts: [...s.pts, ...arcPts(last, { x: last.x + o.x, y: last.y + o.y }, sagFt(Math.hypot(o.x, o.y), sagDeg))] };
     });
     clearPend();
   };
@@ -344,6 +346,12 @@ export function SketchDialog({
     return { zoom: nz, x: clamp(cx - nw / 2, b.x, b.x + b.w - nw), y: clamp(cy - nh / 2, b.y, b.y + b.h - nh) };
   });
 
+  const rawPoint = (x: number, y: number) => {
+    const matrix = svgRef.current?.getScreenCTM();
+    if (!matrix) return null;
+    const point = new DOMPoint(x, y).matrixTransform(matrix.inverse());
+    return { x: point.x, y: point.y };
+  };
   const sketchPoint = (x: number, y: number) => {
     const matrix = svgRef.current?.getScreenCTM();
     if (!matrix) return null;
@@ -445,14 +453,20 @@ export function SketchDialog({
                 const svg = svgRef.current;
                 if (!svg) return;
                 if (e.pointerType === "pen" && !isManual(cur) && !isClosed(cur)) {
-                  const point = sketchPoint(e.clientX, e.clientY);
-                  if (!point) return;
                   pointerRef.current = e.pointerId;
                   penDownRef.current = true;
                   svg.setPointerCapture(e.pointerId);
-                  if (moveMode && cur.pts.length === 1) update((s) => ({ ...s, start: point, pts: [point] }));
-                  else { setPend({ x: point.x - lastPt.x, y: point.y - lastPt.y }); setSagDeg(0); }
                   e.preventDefault();
+                  if (moveMode && cur.pts.length === 1) {
+                    const point = sketchPoint(e.clientX, e.clientY);
+                    if (point) update((s) => ({ ...s, start: point, pts: [point] }));
+                    return;
+                  }
+                  // Tap commits the hovered (angle- and foot-snapped) segment
+                  const raw = rawPoint(e.clientX, e.clientY);
+                  if (!raw) return;
+                  const off = snapPenOffset(raw.x - lastPt.x, raw.y - lastPt.y);
+                  if (Math.hypot(off.x, off.y) > 0.001) { ok(off); fieldHaptic("save"); }
                   return;
                 }
                 if (zoom <= 1 || !view) return;
@@ -462,13 +476,16 @@ export function SketchDialog({
                 pointerRef.current = e.pointerId;
                 svg.setPointerCapture(e.pointerId);
               }}
+              onPointerLeave={(e) => { if (e.pointerType === "pen" && !penDownRef.current) clearPend(); }}
               onPointerMove={(e) => {
-                if (pointerRef.current !== e.pointerId || (penMode && e.pointerType === "touch")) return;
-                if (penDownRef.current && e.pointerType === "pen" && !moveMode) {
-                  const point = sketchPoint(e.clientX, e.clientY);
-                  if (point) setPend({ x: point.x - lastPt.x, y: point.y - lastPt.y });
+                // S Pen hover (tip above glass): preview a snapped segment from the active end
+                if (e.pointerType === "pen" && e.buttons === 0 && pointerRef.current === null && !moveMode && !isManual(cur) && !isClosed(cur)) {
+                  const raw = rawPoint(e.clientX, e.clientY);
+                  if (raw) setPend(snapPenOffset(raw.x - lastPt.x, raw.y - lastPt.y));
                   return;
                 }
+                if (pointerRef.current !== e.pointerId || (penMode && e.pointerType === "touch")) return;
+                if (penDownRef.current && e.pointerType === "pen") return;
                 const ld = labelDragRef.current;
                 if (ld) {
                   const dx = ld.dx + (e.clientX - ld.sx) * ld.scale, dy = ld.dy + (e.clientY - ld.sy) * ld.scale;
