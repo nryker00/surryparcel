@@ -5,12 +5,13 @@ import { Loader2, Search } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { parcelById, propertyAddress, searchParcels, type ParcelFeature } from "@/lib/parcels";
 
-export function ParcelSearch({ onPick }: { onPick: (f: ParcelFeature) => void }) {
+export function ParcelSearch({ onPick, focusOnLaunch = false }: { onPick: (f: ParcelFeature) => void; focusOnLaunch?: boolean }) {
   const [q, setQ] = useState("");
   const [results, setResults] = useState<ParcelFeature[]>([]);
   const [loading, setLoading] = useState(false);
   const [open, setOpen] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
+  useEffect(() => { if (focusOnLaunch) inputRef.current?.focus(); }, [focusOnLaunch]);
   const { data: history = [] } = useQuery(historyQuery);
   const recent = history.filter((h, i, a) => a.findIndex((x) => x.parcel_id === h.parcel_id) === i).slice(0, 3);
 

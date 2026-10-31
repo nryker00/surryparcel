@@ -1,4 +1,5 @@
 # Requested changes
+- [ ] Add and verify screen-awake toggle, Android home-screen shortcuts, and field-action haptics.
 - [x] Add S Pen hover magnification and parcel air inspection without changing selection.
 - [x] Finish and verify S Pen sketching and full-screen controls.
 - [x] Add S Pen sketch input, palm rejection, and a full-screen drawing workspace.

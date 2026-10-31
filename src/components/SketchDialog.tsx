@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import { activeSketchEnd } from "@/lib/sketch-start";
+import { fieldHaptic } from "@/lib/haptics";
 
 /** Surry County CAMA subarea codes — these 34 are the only allowed values. */
 export const SUBAREA_CODES: { code: string; label: string; living: boolean }[] = [
@@ -198,7 +199,9 @@ export function SketchDialog({
     setSagDeg((v) => Math.max(-175, Math.min(175, v + dir * 5)));
   };
   const ok = () => {
-    if (!hasPend) return;
+    if (!hasPend || isClosed(cur)) return;
+    const hitsCorner = sections.some((s) => !isManual(s) && s.pts.some((p) => Math.hypot(p.x - pendEnd.x, p.y - pendEnd.y) < 0.01));
+    if (hitsCorner) fieldHaptic("snap");
     update((s) => {
       if (isClosed(s)) return s;
       const last = s.pts[s.pts.length - 1]!;
@@ -206,7 +209,11 @@ export function SketchDialog({
     });
     clearPend();
   };
-  const close = () => update((s) => (s.pts.length >= 3 && !isClosed(s) ? { ...s, pts: [...s.pts, s.pts[0]!] } : s));
+  const close = () => {
+    if (cur.pts.length < 3 || isClosed(cur)) return;
+    fieldHaptic("snap");
+    update((s) => ({ ...s, pts: [...s.pts, s.start] }));
+  };
   const undo = () => {
     if (hasPend || sagDeg) return clearPend();
     update((s) => {

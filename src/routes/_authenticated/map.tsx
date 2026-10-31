@@ -11,6 +11,7 @@ import { ParcelSearch } from "@/components/ParcelSearch";
 import { UcUpload } from "@/components/UcUpload";
 import { notesQuery } from "@/lib/notes";
 import { parcelById, type ParcelFeature } from "@/lib/parcels";
+import { fieldHaptic } from "@/lib/haptics";
 
 export const Route = createFileRoute("/_authenticated/map")({
   validateSearch: mapSearchSchema,
@@ -28,11 +29,20 @@ export const Route = createFileRoute("/_authenticated/map")({
 });
 
 function MapPage() {
-  const { parcel: pin } = Route.useSearch();
+  const { parcel: pin, action } = Route.useSearch();
   const navigate = useNavigate({ from: "/map" });
   const qc = useQueryClient();
   const { data: notes = [] } = useQuery(notesQuery);
   const [selected, setSelected] = useState<ParcelFeature | null>(null);
+  const [launch, setLaunch] = useState<"locate" | "search" | undefined>();
+  useEffect(() => {
+    const pending = sessionStorage.getItem("field-launch");
+    sessionStorage.removeItem("field-launch");
+    if (!action && pending === "notes") { void navigate({ to: "/notes", replace: true }); return; }
+    const next = action ?? pending;
+    if (next === "locate" || next === "search") setLaunch(next);
+    if (action) void navigate({ search: pin ? { parcel: pin } : {}, replace: true });
+  }, [action, pin, navigate]);
 
   useEffect(() => {
     if (!pin || selected?.properties.Parcel === pin) return;
@@ -43,6 +53,7 @@ function MapPage() {
   }, [pin]);
 
   const select = (f: ParcelFeature | null, kind: HistoryKind = "select") => {
+    if (f && f.properties.Parcel !== selected?.properties.Parcel) fieldHaptic("select");
     setSelected(f);
     navigate({ search: f ? { parcel: f.properties.Parcel } : {}, replace: true });
     if (f && f.properties.Parcel !== selected?.properties.Parcel) {
@@ -66,9 +77,9 @@ function MapPage() {
       <AppHeader />
       <div className="relative flex min-h-0 flex-1">
         <div className="relative min-w-0 flex-1">
-          <ParcelMap notes={notes} selected={selected} onSelect={select} />
+          <ParcelMap notes={notes} selected={selected} onSelect={select} launchLocate={launch === "locate"} />
           <div className="absolute left-3 right-14 top-3 z-[600] sm:right-auto sm:w-96">
-            <ParcelSearch onPick={(f) => select(f, "search")} />
+            <ParcelSearch onPick={(f) => select(f, "search")} focusOnLaunch={launch === "search"} />
           </div>
           <div className="absolute bottom-8 left-3 z-[600] hidden md:block">
             <UcUpload />
