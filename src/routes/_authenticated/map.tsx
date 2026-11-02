@@ -63,6 +63,25 @@ function MapPage() {
     }
   };
 
+  // Android back gesture: close an open popup first, then the parcel card, before leaving the map.
+  const selectedPin = selected?.properties.Parcel;
+  useEffect(() => {
+    if (!selectedPin) return;
+    const guard = () => window.history.pushState({ ...window.history.state, fieldBack: true }, "", window.location.href);
+    guard();
+    const onPop = () => {
+      if (document.querySelector("[role=dialog]")) {
+        (document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+        guard();
+      } else {
+        select(null);
+      }
+    };
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedPin]);
+
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement;
