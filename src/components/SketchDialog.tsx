@@ -7,6 +7,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { cn } from "@/lib/utils";
 import { activeSketchEnd } from "@/lib/sketch-start";
 import { fieldHaptic } from "@/lib/haptics";
+import { snapPenOffset } from "@/lib/sketch-snap";
 
 /** Surry County CAMA subarea codes — these 34 are the only allowed values. */
 export const SUBAREA_CODES: { code: string; label: string; living: boolean }[] = [
@@ -563,7 +564,7 @@ export function SketchDialog({
                 <Button variant="secondary" onClick={() => step(0, -1)} aria-label="Up"><ArrowUp className="h-4 w-4" /></Button>
                 <span />
                 <Button variant="secondary" onClick={() => step(-1, 0)} aria-label="Left"><ArrowLeft className="h-4 w-4" /></Button>
-                {!moveMode && <Button className="h-auto px-1" aria-label="OK — place line" onClick={ok} disabled={!hasPend}><span className="text-xs font-medium leading-tight whitespace-normal">OK<br />place line</span></Button>}
+                {!moveMode && <Button className="h-auto px-1" aria-label="OK — place line" onClick={() => ok()} disabled={!hasPend}><span className="text-xs font-medium leading-tight whitespace-normal">OK<br />place line</span></Button>}
                 {moveMode && <span />}
                 <Button variant="secondary" onClick={() => step(1, 0)} aria-label="Right"><ArrowRight className="h-4 w-4" /></Button>
                 <span />
