@@ -549,6 +549,11 @@ export function SketchDialog({
                 <line key={j} x1={g.p.x} y1={g.p.y} x2={pendEnd.x} y2={pendEnd.y} stroke="var(--destructive)" strokeWidth={fs * 0.07} strokeDasharray={`${fs * 0.2} ${fs * 0.2}`} />
               ))}
               {hasPend && <circle cx={pendEnd.x} cy={pendEnd.y} r={fs * 0.3} fill={onCorner || guides.length ? "var(--destructive)" : "var(--accent)"} stroke="var(--foreground)" strokeWidth={fs * 0.05} />}
+              {hasPend && (
+                <text x={pendEnd.x + fs * 0.6} y={pendEnd.y - fs * 0.6} fontSize={fs * 0.9} fontWeight="bold" fill="var(--primary)" stroke="var(--card)" strokeWidth={fs * 0.15} paintOrder="stroke" className="pointer-events-none font-mono">
+                  {fmt(Math.hypot(pend.x, pend.y))}' · {fmt(((Math.atan2(-pend.y, pend.x) * 180) / Math.PI + 360) % 360)}°
+                </text>
+              )}
             </svg>
             <div className="absolute right-2 top-2 flex flex-col gap-1">
               <Button size="icon" variant="secondary" className="h-8 w-8" aria-label="Zoom in" onClick={() => zoomBy(1.5)}><ZoomIn className="h-4 w-4" /></Button>
