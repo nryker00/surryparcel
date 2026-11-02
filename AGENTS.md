@@ -17,7 +17,7 @@
 - Under-construction parcels come from a team-uploaded CSV that replaces the shared `uc_scan` list (any signed-in user may write) — the per-minute card scanner was removed to save backend usage.
 - Saved-note editing uses one shared dialog in both note views and updates the existing row through the user-scoped client, preserving creation time and retention.
 - Sketch subarea anchors use a browser-safe active-end helper, so reversing point order changes the next subarea start consistently.
-- Sketch pen input previews foot-snapped endpoints for explicit OK confirmation; pointer-owned drags reject touch in pen mode, and full-screen uses the browser API with a full-window fallback to preserve the same draft.
+- Sketch S Pen hover previews an angle-snapped (30/45/60/90° multiples), whole-foot segment and a pen tap commits it; pointer-owned drags reject touch in pen mode, and full-screen uses the browser API with a full-window fallback to preserve the same draft.
 - S Pen Air inspection uses a noninteractive Leaflet lens and debounced, stale-response-guarded county lookups; hovering never changes parcel selection or history.
 - Sketch dropdowns portal inside the workspace in full-screen mode so native fullscreen does not hide the code picker.
 - Map search validation normalizes numeric and string parcel query values and ignores unsupported types, because the router JSON-parses unquoted numeric links.
