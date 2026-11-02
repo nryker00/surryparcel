@@ -3,6 +3,8 @@ import type * as Leaflet from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { LocateFixed, Loader2, Maximize2, Minus, Plus, Ruler, ScanEye, Undo2, X } from "lucide-react";
 import { PenInspection } from "@/components/PenInspection";
+import { RecordCardViewer } from "@/components/RecordCardViewer";
+import { fieldHaptic } from "@/lib/haptics";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 const debounce = (fn: () => void, ms: number) => { let t: ReturnType<typeof setTimeout> | undefined; return () => { clearTimeout(t); t = setTimeout(fn, ms); }; };
@@ -41,6 +43,7 @@ export function ParcelMap({ notes, selected, onSelect, launchLocate = false }: P
   const [loading, setLoading] = useState(false);
   const [locating, setLocating] = useState(false);
   const [airInspection, setAirInspection] = useState(true);
+  const [peekPin, setPeekPin] = useState<string | null>(null);
   const [measure, setMeasure] = useState<"off" | "distance" | "area">("off");
   const [pts, setPts] = useState<[number, number][]>([]);
   const measureRef = useRef(measure);
@@ -315,6 +318,20 @@ export function ParcelMap({ notes, selected, onSelect, launchLocate = false }: P
       map.on("overlayadd", (e: any) => e.layer === structures && loadStructures());
       map.on("moveend", debounce(load, 300));
       measureLayer.current = L.layerGroup().addTo(map);
+      // Tap-and-hold (touch) or right-click: preview the record card without changing selection.
+      map.on("contextmenu", async (e: any) => {
+        e.originalEvent?.preventDefault?.();
+        if (measureRef.current !== "off") return;
+        fieldHaptic("select");
+        try {
+          const f = await parcelAtPoint(e.latlng.lat, e.latlng.lng);
+          const pin = (f?.properties as any)?.Parcel;
+          if (pin) setPeekPin(String(pin));
+          else toast("No parcel found here.");
+        } catch {
+          toast.error("Couldn't reach county GIS.");
+        }
+      });
       map.on("click", async (e) => {
         if (measureRef.current !== "off") {
           setPts((p) => [...p, [e.latlng.lat, e.latlng.lng]]);
@@ -443,6 +460,7 @@ export function ParcelMap({ notes, selected, onSelect, launchLocate = false }: P
     <div className="relative h-full w-full">
       <div ref={el} className="h-full w-full" />
       {ready && mapRef.current && LRef.current && <PenInspection map={mapRef.current} L={LRef.current} enabled={airInspection && measure === "off"} />}
+      {peekPin && <RecordCardViewer pin={peekPin} open onOpenChange={(v) => !v && setPeekPin(null)} />}
       <div className="pointer-events-none absolute inset-x-0 top-[3.75rem] z-[500] flex justify-center">
         {zoomHint && !selected && (
           <div className="rounded-full bg-ink/85 px-3 py-1 text-xs font-medium text-ink-foreground">
