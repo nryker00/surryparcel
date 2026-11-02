@@ -24,13 +24,13 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 const openSketch = () => render(<SketchDialog open onOpenChange={vi.fn()} parcelId="498900549968" onSave={vi.fn()} />);
 
-it("S Pen previews a foot-snapped wall without committing until OK", () => {
+it("S Pen hover previews a snapped wall with its length, and a tap commits it", () => {
   openSketch();
   const svg = screen.getByLabelText("Sketch drawing area");
-  fireEvent.pointerDown(svg, { pointerType: "pen", clientX: 20.3, clientY: 0.2 });
+  fireEvent.pointerMove(svg, { pointerType: "pen", buttons: 0, clientX: 20.3, clientY: 0.8 });
   expect(svg.querySelectorAll("path[stroke-dasharray]")).toHaveLength(1);
-  expect(screen.getByRole("button", { name: "Close shape" })).toBeDisabled();
-  fireEvent.click(screen.getByRole("button", { name: "OK — place line" }));
+  expect(svg.textContent).toContain("20' · 0°");
+  fireEvent.pointerDown(svg, { pointerType: "pen", clientX: 20.3, clientY: 0.8 });
   expect(svg.querySelectorAll("path[stroke-dasharray]")).toHaveLength(0);
   expect(svg.textContent).toContain("20'");
 });
@@ -66,15 +66,12 @@ it("keeps a pending wall when entering and leaving the full-window fallback", as
   expect(screen.getByRole("button", { name: "OK — place line" })).toBeEnabled();
 });
 
-it("tracks a pen drag to a foot-snapped endpoint and rejects a second pointer", () => {
+it("pen tap commits once and ignores a second pointer while held", () => {
   openSketch();
   const svg = screen.getByLabelText("Sketch drawing area");
-  fireEvent.pointerDown(svg, { pointerType: "pen", pointerId: 3, clientX: 10, clientY: 0 });
-  fireEvent.pointerMove(svg, { pointerType: "pen", pointerId: 3, clientX: 25.2, clientY: 0.2 });
+  fireEvent.pointerDown(svg, { pointerType: "pen", pointerId: 3, clientX: 25.2, clientY: 0.2 });
   fireEvent.pointerDown(svg, { pointerType: "pen", pointerId: 4, clientX: 80, clientY: 0 });
-  fireEvent.pointerMove(svg, { pointerType: "touch", pointerId: 5, clientX: 90, clientY: 0 });
   fireEvent.pointerUp(svg, { pointerType: "pen", pointerId: 3 });
-  fireEvent.click(screen.getByRole("button", { name: "OK — place line" }));
   expect(svg.textContent).toContain("25'");
   expect(svg.textContent).not.toContain("80'");
 });

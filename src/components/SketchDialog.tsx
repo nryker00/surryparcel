@@ -7,6 +7,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { cn } from "@/lib/utils";
 import { activeSketchEnd } from "@/lib/sketch-start";
 import { fieldHaptic } from "@/lib/haptics";
+import { snapPenOffset } from "@/lib/sketch-snap";
 
 /** Surry County CAMA subarea codes — these 34 are the only allowed values. */
 export const SUBAREA_CODES: { code: string; label: string; living: boolean }[] = [
@@ -548,6 +549,11 @@ export function SketchDialog({
                 <line key={j} x1={g.p.x} y1={g.p.y} x2={pendEnd.x} y2={pendEnd.y} stroke="var(--destructive)" strokeWidth={fs * 0.07} strokeDasharray={`${fs * 0.2} ${fs * 0.2}`} />
               ))}
               {hasPend && <circle cx={pendEnd.x} cy={pendEnd.y} r={fs * 0.3} fill={onCorner || guides.length ? "var(--destructive)" : "var(--accent)"} stroke="var(--foreground)" strokeWidth={fs * 0.05} />}
+              {hasPend && (
+                <text x={pendEnd.x + fs * 0.6} y={pendEnd.y - fs * 0.6} fontSize={fs * 0.9} fontWeight="bold" fill="var(--primary)" stroke="var(--card)" strokeWidth={fs * 0.15} paintOrder="stroke" className="pointer-events-none font-mono">
+                  {fmt(Math.hypot(pend.x, pend.y))}' · {fmt(((Math.atan2(-pend.y, pend.x) * 180) / Math.PI + 360) % 360)}°
+                </text>
+              )}
             </svg>
             <div className="absolute right-2 top-2 flex flex-col gap-1">
               <Button size="icon" variant="secondary" className="h-8 w-8" aria-label="Zoom in" onClick={() => zoomBy(1.5)}><ZoomIn className="h-4 w-4" /></Button>
@@ -563,7 +569,7 @@ export function SketchDialog({
                 <Button variant="secondary" onClick={() => step(0, -1)} aria-label="Up"><ArrowUp className="h-4 w-4" /></Button>
                 <span />
                 <Button variant="secondary" onClick={() => step(-1, 0)} aria-label="Left"><ArrowLeft className="h-4 w-4" /></Button>
-                {!moveMode && <Button className="h-auto px-1" aria-label="OK — place line" onClick={ok} disabled={!hasPend}><span className="text-xs font-medium leading-tight whitespace-normal">OK<br />place line</span></Button>}
+                {!moveMode && <Button className="h-auto px-1" aria-label="OK — place line" onClick={() => ok()} disabled={!hasPend}><span className="text-xs font-medium leading-tight whitespace-normal">OK<br />place line</span></Button>}
                 {moveMode && <span />}
                 <Button variant="secondary" onClick={() => step(1, 0)} aria-label="Right"><ArrowRight className="h-4 w-4" /></Button>
                 <span />
