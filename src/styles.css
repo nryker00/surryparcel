@@ -112,6 +112,15 @@
     color: var(--color-foreground);
     font-family: var(--font-sans);
   }
+  /* No double-tap zoom / 300ms delay on controls; no long-press text callouts on chrome. */
+  button, a, label, summary, select, [role="button"], [role="tab"], [role="option"], .leaflet-control, .leaflet-bar a {
+    touch-action: manipulation;
+  }
+  button, [role="button"], [role="tab"], .leaflet-control, .leaflet-bar a, header, nav {
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
 }
 
 @utility topo-bg {
