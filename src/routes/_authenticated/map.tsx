@@ -1,7 +1,7 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { logHistory, type HistoryKind } from "@/lib/history";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { mapSearchSchema } from "@/lib/map-search";
 import { toast } from "sonner";
 import { AppHeader } from "@/components/AppHeader";
