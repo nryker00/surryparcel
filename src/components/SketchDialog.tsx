@@ -226,6 +226,43 @@ export function SketchDialog({
       return { ...s, pts: s.pts.slice(0, n) };
     });
   };
+  // Voice sketching: "up 7", "left 25", "undo", "close", "code FOP"
+  const [listening, setListening] = useState(false);
+  const [heard, setHeard] = useState("");
+  const [voiceSupported, setVoiceSupported] = useState(false);
+  const recRef = useRef<{ stop: () => void } | null>(null);
+  const voiceRef = useRef<(t: string) => void>(() => {});
+  voiceRef.current = (t: string) => {
+    const cmd = parseVoiceCommand(t, SUBAREA_CODES.map((c) => c.code));
+    setHeard(cmd ? t : `Didn't catch: "${t}"`);
+    if (!cmd) return;
+    if (cmd.kind === "undo") undo();
+    else if (cmd.kind === "close") close();
+    else if (cmd.kind === "code") update((s) => ({ ...s, code: cmd.code }));
+    else if (!moveMode && !isClosed(cur)) { ok({ x: cmd.dx * cmd.feet, y: cmd.dy * cmd.feet }); fieldHaptic("success"); }
+  };
+  useEffect(() => {
+    const w = window as unknown as Record<string, unknown>;
+    setVoiceSupported(!!(w.SpeechRecognition || w.webkitSpeechRecognition));
+  }, []);
+  const stopVoice = () => { recRef.current?.stop(); recRef.current = null; setListening(false); };
+  const toggleVoice = () => {
+    if (listening) return stopVoice();
+    const w = window as unknown as Record<string, new () => any>;
+    const SR = w.SpeechRecognition || w.webkitSpeechRecognition;
+    if (!SR) return;
+    const rec = new SR();
+    rec.lang = "en-US"; rec.continuous = true; rec.interimResults = false;
+    rec.onresult = (e: any) => {
+      const r = e.results[e.results.length - 1];
+      if (r?.isFinal) voiceRef.current(String(r[0].transcript).trim());
+    };
+    rec.onend = () => { if (recRef.current === rec) { try { rec.start(); } catch { stopVoice(); } } };
+    rec.onerror = (e: any) => { if (e.error === "not-allowed" || e.error === "service-not-allowed") stopVoice(); };
+    recRef.current = rec; rec.start(); setListening(true); setHeard("");
+  };
+  useEffect(() => { if (!open) stopVoice(); }, [open]);
+  useEffect(() => () => recRef.current?.stop(), []);
   const addSection = () => {
     const anchor = activeSketchEnd(cur.pts, cur.start);
     setSections((all) => [...all, { code: "FOP", start: anchor, pts: [anchor] }]);
@@ -576,6 +613,14 @@ export function SketchDialog({
                 <Button variant="secondary" onClick={() => step(0, 1)} aria-label="Down"><ArrowDown className="h-4 w-4" /></Button>
                 <span />
               </div>
+            </div>
+          )}
+          {voiceSupported && (
+            <div className="flex shrink-0 items-center gap-2">
+              <Button variant={listening ? "default" : "outline"} size="sm" onClick={toggleVoice} aria-pressed={listening}>
+                {listening ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />} {listening ? "Stop voice" : "Voice"}
+              </Button>
+              <span className="truncate font-mono text-xs text-muted-foreground">{listening ? (heard || 'Say "up 7", "left 25", "undo"') : ""}</span>
             </div>
           )}
           </div>
