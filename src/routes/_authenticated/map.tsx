@@ -91,6 +91,20 @@ function MapPage() {
     return () => window.removeEventListener("keydown", k);
   });
 
+  // Phone drawer: swipe the handle up for full screen, down to shrink or close.
+  const [sheetFull, setSheetFull] = useState(false);
+  const [dragY, setDragY] = useState(0);
+  const dragStart = useRef<number | null>(null);
+  useEffect(() => { setSheetFull(false); }, [selectedPin]);
+  const endDrag = () => {
+    if (dragStart.current == null) return;
+    dragStart.current = null;
+    const d = dragY;
+    setDragY(0);
+    if (d < -60) setSheetFull(true);
+    else if (d > 60) { if (sheetFull) setSheetFull(false); else select(null); }
+  };
+
   return (
     <div className="flex h-[100dvh] flex-col">
       <AppHeader />
@@ -105,8 +119,23 @@ function MapPage() {
           </div>
         </div>
         {selected && (
-          <aside className="absolute inset-x-0 bottom-0 z-[700] h-[62dvh] rounded-t-2xl border-t bg-card shadow-panel md:static md:h-auto md:w-[400px] md:rounded-none md:border-l md:border-t-0">
-            <ParcelPanel key={selected.properties.Parcel} parcel={selected} notes={notes} onClose={() => select(null)} />
+          <aside
+            style={{ transform: dragY ? `translateY(${dragY}px)` : undefined }}
+            className={`absolute inset-x-0 bottom-0 z-[700] flex flex-col rounded-t-2xl border-t bg-card shadow-panel md:static md:h-auto md:w-[400px] md:rounded-none md:border-l md:border-t-0 md:!transform-none ${sheetFull ? "h-full rounded-none" : "h-[55dvh]"} ${dragY ? "" : "transition-[height,transform] duration-200"}`}
+          >
+            <div
+              className="flex shrink-0 cursor-grab touch-none justify-center py-2 md:hidden"
+              aria-label="Drag to expand or close"
+              onPointerDown={(e) => { (e.target as HTMLElement).setPointerCapture(e.pointerId); dragStart.current = e.clientY; }}
+              onPointerMove={(e) => { if (dragStart.current != null) setDragY(e.clientY - dragStart.current); }}
+              onPointerUp={endDrag}
+              onPointerCancel={endDrag}
+            >
+              <span className="h-1.5 w-12 rounded-full bg-muted-foreground/40" />
+            </div>
+            <div className="min-h-0 flex-1">
+              <ParcelPanel key={selected.properties.Parcel} parcel={selected} notes={notes} onClose={() => select(null)} />
+            </div>
           </aside>
         )}
       </div>
