@@ -242,6 +242,7 @@ function InfoTab({ parcel }: { parcel: ParcelFeature }) {
         >
           <ExternalLink className="h-4 w-4" /> View property record card
         </Button>
+        <RecordCardViewer pin={p.Parcel} open={cardOpen} onOpenChange={setCardOpen} />
         <AttachPdfButton parcelId={p.Parcel} />
         <Button variant="outline" className="w-full" asChild>
           <a
