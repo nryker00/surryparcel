@@ -239,6 +239,9 @@ export function SketchDialog({
     if (!cmd) return;
     if (cmd.kind === "undo") undo();
     else if (cmd.kind === "close") close();
+    else if (cmd.kind === "newArea") addSection();
+    else if (cmd.kind === "switchEnd") { if (!isClosed(cur)) flipEnd(); }
+    else if (cmd.kind === "save") { stopVoice(); void save(); }
     else if (cmd.kind === "code") update((s) => ({ ...s, code: cmd.code }));
     else if (!moveMode && !isClosed(cur)) { ok({ x: cmd.dx * cmd.feet, y: cmd.dy * cmd.feet }); fieldHaptic("save"); }
   };
