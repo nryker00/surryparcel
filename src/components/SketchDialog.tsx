@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Loader2, Maximize2, Minimize2, PenTool, Plus, SlidersHorizontal, Trash2, Undo2, ZoomIn, ZoomOut } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Loader2, Maximize2, Mic, MicOff, Minimize2, PenTool, Plus, SlidersHorizontal, Trash2, Undo2, ZoomIn, ZoomOut } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils";
 import { activeSketchEnd } from "@/lib/sketch-start";
 import { fieldHaptic } from "@/lib/haptics";
 import { snapPenOffset } from "@/lib/sketch-snap";
+import { parseVoiceCommand } from "@/lib/voice-sketch";
 
 /** Surry County CAMA subarea codes — these 34 are the only allowed values. */
 export const SUBAREA_CODES: { code: string; label: string; living: boolean }[] = [
@@ -243,13 +244,13 @@ export function SketchDialog({
   };
   useEffect(() => {
     const w = window as unknown as Record<string, unknown>;
-    setVoiceSupported(!!(w.SpeechRecognition || w.webkitSpeechRecognition));
+    setVoiceSupported(!!(w["SpeechRecognition"] || w["webkitSpeechRecognition"]));
   }, []);
   const stopVoice = () => { recRef.current?.stop(); recRef.current = null; setListening(false); };
   const toggleVoice = () => {
     if (listening) return stopVoice();
     const w = window as unknown as Record<string, new () => any>;
-    const SR = w.SpeechRecognition || w.webkitSpeechRecognition;
+    const SR = w["SpeechRecognition"] || w["webkitSpeechRecognition"];
     if (!SR) return;
     const rec = new SR();
     rec.lang = "en-US"; rec.continuous = true; rec.interimResults = false;
