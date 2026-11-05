@@ -1,5 +1,5 @@
 import { Link, useNavigate } from "@tanstack/react-router";
-import { History, LogOut, Map as MapIcon, NotebookPen } from "lucide-react";
+import { ClipboardCheck, History, LogOut, Map as MapIcon, NotebookPen } from "lucide-react";
 import surrySeal from "@/assets/surry-seal.png";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -25,6 +25,9 @@ export function AppHeader() {
         <ScreenAwake />
         <Link to="/map" aria-label="Map" title="Map" className={tab} activeProps={{ className: "bg-ink-foreground/15 !text-ink-foreground" }}>
           <MapIcon className="h-4 w-4" /> <span className="hidden sm:inline">Map</span>
+        </Link>
+        <Link to="/reval" aria-label="Reval" title="Reval" className={tab} activeProps={{ className: "bg-ink-foreground/15 !text-ink-foreground" }}>
+          <ClipboardCheck className="h-4 w-4" /> <span className="hidden sm:inline">Reval</span>
         </Link>
         <Link to="/notes" aria-label="Notes" title="Notes" className={tab} activeProps={{ className: "bg-ink-foreground/15 !text-ink-foreground" }}>
           <NotebookPen className="h-4 w-4" /> <span className="hidden sm:inline">Notes</span>
