@@ -121,7 +121,7 @@ function MapPage() {
         {selected && (
           <aside
             style={{ transform: dragY ? `translateY(${dragY}px)` : undefined }}
-            className={`absolute inset-x-0 bottom-0 z-[700] flex flex-col rounded-t-2xl border-t bg-card shadow-panel md:static md:h-auto md:w-[400px] md:rounded-none md:border-l md:border-t-0 md:!transform-none ${sheetFull ? "h-full rounded-none" : "h-[55dvh]"} ${dragY ? "" : "transition-[height,transform] duration-200"}`}
+            className={`absolute inset-x-0 bottom-0 z-[700] flex flex-col overscroll-contain rounded-t-2xl border-t bg-card shadow-panel md:static md:h-auto md:w-[400px] md:rounded-none md:border-l md:border-t-0 md:!transform-none ${sheetFull ? "h-full rounded-none" : "h-[55dvh]"} ${dragY ? "" : "transition-[height,transform] duration-200"}`}
           >
             <div
               className="flex shrink-0 cursor-grab touch-none justify-center py-2 md:hidden"

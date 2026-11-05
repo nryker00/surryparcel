@@ -277,3 +277,6 @@
   font: 700 11px/18px var(--font-mono);
   text-align: center;
 }
+
+/* Stop Chrome pull-to-refresh when swiping the parcel drawer down. */
+html, body { overscroll-behavior-y: none; }
