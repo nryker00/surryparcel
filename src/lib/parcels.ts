@@ -137,6 +137,13 @@ export async function parcelsByIds(pins: string[]) {
   return out;
 }
 
+/** Every parcel addressed on a road (name prefix match), for neighborhood reval sweeps. */
+export function parcelsOnStreet(name: string) {
+  const t = esc(name.trim()).split(/\s+/)[0] ?? "";
+  if (!t) return Promise.resolve([] as ParcelFeature[]);
+  return query({ where: `UPPER(StreetName) = '${t}' OR UPPER(StreetName) LIKE '${t} %'`, outFields: "*", resultRecordCount: "2000" });
+}
+
 export function searchParcels(q: string) {
   const t = q.trim();
   if (!t) return Promise.resolve([]);
