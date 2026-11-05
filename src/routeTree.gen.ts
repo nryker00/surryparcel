@@ -15,6 +15,7 @@ import { Route as AuthRouteImport } from './routes/auth'
 import { Route as AuthenticatedHistoryRouteImport } from './routes/_authenticated/history'
 import { Route as AuthenticatedMapRouteImport } from './routes/_authenticated/map'
 import { Route as AuthenticatedNotesRouteImport } from './routes/_authenticated/notes'
+import { Route as AuthenticatedRevalRouteImport } from './routes/_authenticated/reval'
 import { Route as ApiPublicCountyGisRouteImport } from './routes/api/public/county-gis'
 import { Route as ApiPublicRecordCardRouteImport } from './routes/api/public/record-card'
 import { Route as ApiPublicJobsEmailDigestRouteImport } from './routes/api/public/jobs/email-digest'
@@ -49,6 +50,11 @@ const AuthenticatedNotesRoute = AuthenticatedNotesRouteImport.update({
   path: '/notes',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedRevalRoute = AuthenticatedRevalRouteImport.update({
+  id: '/reval',
+  path: '/reval',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const ApiPublicCountyGisRoute = ApiPublicCountyGisRouteImport.update({
   id: '/api/public/county-gis',
   path: '/api/public/county-gis',
@@ -78,6 +84,7 @@ export interface FileRoutesByFullPath {
   '/history': typeof AuthenticatedHistoryRoute
   '/map': typeof AuthenticatedMapRoute
   '/notes': typeof AuthenticatedNotesRoute
+  '/reval': typeof AuthenticatedRevalRoute
   '/api/public/county-gis': typeof ApiPublicCountyGisRoute
   '/api/public/record-card': typeof ApiPublicRecordCardRoute
   '/api/public/jobs/email-digest': typeof ApiPublicJobsEmailDigestRoute
@@ -89,6 +96,7 @@ export interface FileRoutesByTo {
   '/history': typeof AuthenticatedHistoryRoute
   '/map': typeof AuthenticatedMapRoute
   '/notes': typeof AuthenticatedNotesRoute
+  '/reval': typeof AuthenticatedRevalRoute
   '/api/public/county-gis': typeof ApiPublicCountyGisRoute
   '/api/public/record-card': typeof ApiPublicRecordCardRoute
   '/api/public/jobs/email-digest': typeof ApiPublicJobsEmailDigestRoute
@@ -102,6 +110,7 @@ export interface FileRoutesById {
   '/_authenticated/history': typeof AuthenticatedHistoryRoute
   '/_authenticated/map': typeof AuthenticatedMapRoute
   '/_authenticated/notes': typeof AuthenticatedNotesRoute
+  '/_authenticated/reval': typeof AuthenticatedRevalRoute
   '/api/public/county-gis': typeof ApiPublicCountyGisRoute
   '/api/public/record-card': typeof ApiPublicRecordCardRoute
   '/api/public/jobs/email-digest': typeof ApiPublicJobsEmailDigestRoute
@@ -115,6 +124,7 @@ export interface FileRouteTypes {
     | '/history'
     | '/map'
     | '/notes'
+    | '/reval'
     | '/api/public/county-gis'
     | '/api/public/record-card'
     | '/api/public/jobs/email-digest'
@@ -126,6 +136,7 @@ export interface FileRouteTypes {
     | '/history'
     | '/map'
     | '/notes'
+    | '/reval'
     | '/api/public/county-gis'
     | '/api/public/record-card'
     | '/api/public/jobs/email-digest'
@@ -138,6 +149,7 @@ export interface FileRouteTypes {
     | '/_authenticated/history'
     | '/_authenticated/map'
     | '/_authenticated/notes'
+    | '/_authenticated/reval'
     | '/api/public/county-gis'
     | '/api/public/record-card'
     | '/api/public/jobs/email-digest'
@@ -198,6 +210,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedNotesRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/reval': {
+      id: '/_authenticated/reval'
+      path: '/reval'
+      fullPath: '/reval'
+      preLoaderRoute: typeof AuthenticatedRevalRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/api/public/county-gis': {
       id: '/api/public/county-gis'
       path: '/api/public/county-gis'
@@ -233,12 +252,14 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedHistoryRoute: typeof AuthenticatedHistoryRoute
   AuthenticatedMapRoute: typeof AuthenticatedMapRoute
   AuthenticatedNotesRoute: typeof AuthenticatedNotesRoute
+  AuthenticatedRevalRoute: typeof AuthenticatedRevalRoute
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedHistoryRoute: AuthenticatedHistoryRoute,
   AuthenticatedMapRoute: AuthenticatedMapRoute,
   AuthenticatedNotesRoute: AuthenticatedNotesRoute,
+  AuthenticatedRevalRoute: AuthenticatedRevalRoute,
 }
 
 const AuthenticatedRouteRouteWithChildren =
