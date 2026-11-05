@@ -156,7 +156,7 @@ function SweepView({ sweep, onChange, onBack }: { sweep: Sweep; onChange: (s: Sw
 
   const exportChanged = () => {
     const csv = changedCsv(sweep);
-    if (csv.split("\n").length < 2) return toast.info("No changed parcels to export yet.");
+    if (csv.split("\n").length < 2) { toast.info("No changed parcels to export yet."); return; }
     const url = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
     const a = document.createElement("a");
     a.href = url; a.download = `reval-${sweep.name.replace(/\W+/g, "_")}-changed.csv`; a.click();
@@ -252,7 +252,7 @@ function WalkCard({ parcel, position, next, pos, heading, onPrev, onNext, onSave
     if (listening) { recRef.current?.stop(); recRef.current = null; setListening(false); return; }
     const w = window as unknown as Record<string, new () => any>;
     const SR = w["SpeechRecognition"] || w["webkitSpeechRecognition"];
-    if (!SR) return toast.error("Voice dictation isn't supported in this browser.");
+    if (!SR) { toast.error("Voice dictation isn't supported in this browser."); return; }
     const rec = new SR();
     rec.lang = "en-US"; rec.continuous = true; rec.interimResults = false;
     rec.onresult = (e: any) => {
@@ -311,7 +311,7 @@ function WalkCard({ parcel, position, next, pos, heading, onPrev, onNext, onSave
         </div>
         <div className="grid grid-cols-2 gap-2">
           <Button variant="outline" onClick={() => onSave("nochange", note)}><Check className="h-4 w-4" /> No change</Button>
-          <Button onClick={() => { if (!note.trim()) return toast.error("Add a note describing the change."); onSave("changed", note); }}>Save as changed</Button>
+          <Button onClick={() => { if (!note.trim()) { toast.error("Add a note describing the change."); return; } onSave("changed", note); }}>Save as changed</Button>
         </div>
         <div className="flex justify-between">
           <Button variant="ghost" size="sm" onClick={onPrev}><ChevronLeft className="h-4 w-4" /> Previous</Button>
