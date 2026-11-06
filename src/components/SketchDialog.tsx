@@ -152,6 +152,12 @@ const mergedSegs = (pts: Pt[], closed: boolean): { a: Pt; b: Pt; len: number }[]
   return segs;
 };
 
+async function safeExitFullscreen(el: Element | null) {
+  try {
+    if (el && document.fullscreenElement === el && typeof document.exitFullscreen === "function") await document.exitFullscreen();
+  } catch { /* iOS Safari lacks element fullscreen */ }
+}
+
 export function SketchDialog({
   open, onOpenChange, parcelId, onSave,
 }: { open: boolean; onOpenChange: (o: boolean) => void; parcelId: string; onSave: (file: File) => Promise<void> }) {
@@ -408,7 +414,7 @@ export function SketchDialog({
   };
   const toggleExpanded = async () => {
     if (expanded) {
-      if (document.fullscreenElement === workspaceRef.current) await document.exitFullscreen().catch(() => {});
+      await safeExitFullscreen(workspaceRef.current);
       setExpanded(false);
       setToolsOpen(false);
       return;
@@ -419,7 +425,7 @@ export function SketchDialog({
   useEffect(() => {
     if (!open) {
       setExpanded(false); setToolsOpen(false); endPointer();
-      if (document.fullscreenElement === workspaceRef.current) void document.exitFullscreen().catch(() => {});
+      void safeExitFullscreen(workspaceRef.current);
     }
   }, [open]);
   useEffect(() => {

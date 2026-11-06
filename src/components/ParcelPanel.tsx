@@ -456,7 +456,7 @@ function PhotosTab({ parcelId }: { parcelId: string }) {
           <PencilRuler className="h-4 w-4" /> Draw area sketch
         </Button>
       </div>
-      <SketchDialog open={sketching} onOpenChange={setSketching} parcelId={parcelId} onSave={(f) => upload([f])} />
+      {sketching && <SketchDialog open={sketching} onOpenChange={setSketching} parcelId={parcelId} onSave={(f) => upload([f])} />}
       {isLoading && <p className="text-sm text-muted-foreground">Loading photos…</p>}
       {!isLoading && photos.length === 0 && <p className="text-sm text-muted-foreground">No photos yet.</p>}
       {photos.length > 1 && (
