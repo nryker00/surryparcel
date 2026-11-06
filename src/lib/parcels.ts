@@ -121,7 +121,7 @@ export async function parcelById(pin: string) {
   return f[0] ?? null;
 }
 
-export async function parcelsByIds(pins: string[]) {
+export async function parcelsByIds(pins: string[], outFields = "OBJECTID,Parcel") {
   // Batches of 40 keep the GET URL under the county server's ~1000-char limit; 6 batches run at once.
   const batches: string[][] = [];
   for (let i = 0; i < pins.length; i += 40) batches.push(pins.slice(i, i + 40));
@@ -130,7 +130,7 @@ export async function parcelsByIds(pins: string[]) {
   const worker = async () => {
     while (next < batches.length) {
       const list = batches[next++]!.map((p) => `'${esc(p)}'`).join(",");
-      out.push(...(await query({ where: `Parcel IN (${list})`, outFields: "OBJECTID,Parcel" })));
+      out.push(...(await query({ where: `Parcel IN (${list})`, outFields })));
     }
   };
   await Promise.all(Array.from({ length: Math.min(6, batches.length) }, worker));

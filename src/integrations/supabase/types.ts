@@ -14,6 +14,24 @@ export type Database = {
   }
   public: {
     Tables: {
+      neighborhood_parcels: {
+        Row: {
+          neighborhood: string
+          parcel_id: string
+          uploaded_at: string
+        }
+        Insert: {
+          neighborhood: string
+          parcel_id: string
+          uploaded_at?: string
+        }
+        Update: {
+          neighborhood?: string
+          parcel_id?: string
+          uploaded_at?: string
+        }
+        Relationships: []
+      }
       parcel_history: {
         Row: {
           created_at: string
@@ -181,7 +199,13 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      neighborhood_counts: {
+        Args: never
+        Returns: {
+          neighborhood: string
+          parcels: number
+        }[]
+      }
     }
     Enums: {
       [_ in never]: never

@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowUp, Check, ChevronLeft, ChevronRight, Download, FileText, Mic, MicOff, Navigation, Plus, Route as RouteIcon, Trash2, MapPin } from "lucide-react";
+import { Loader2, Upload, ArrowUp, Check, ChevronLeft, ChevronRight, Download, FileText, Mic, MicOff, Navigation, Plus, Route as RouteIcon, Trash2, MapPin } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { AppHeader } from "@/components/AppHeader";
@@ -9,7 +9,8 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { RecordCardViewer } from "@/components/RecordCardViewer";
-import { featureCenter, parcelsOnStreet, propertyAddress } from "@/lib/parcels";
+import { featureCenter, parcelsByIds, parcelsOnStreet, propertyAddress, type ParcelFeature } from "@/lib/parcels";
+import { parseNeighborhoodCsv } from "@/lib/neighborhood-csv";
 import { enqueue } from "@/lib/offline-queue";
 import { fieldHaptic } from "@/lib/haptics";
 import { bearingDeg, changedCsv, distanceFt, loadSweeps, planRoads, saveSweeps, sweepOrder, type Sweep, type SweepParcel } from "@/lib/reval";
@@ -45,6 +46,61 @@ function RevalPage() {
   const persist = (next: Sweep[]) => { setSweeps(next); if (uid) saveSweeps(uid, next); };
   const update = (s: Sweep) => persist(sweeps.map((x) => (x.id === s.id ? s : x)));
   const active = sweeps.find((s) => s.id === activeId) ?? null;
+  const [hoods, setHoods] = useState<{ neighborhood: string; parcels: number }[]>([]);
+  const [hood, setHood] = useState("");
+  const [busy, setBusy] = useState<string | null>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const loadHoods = async () => {
+    const { data } = await supabase.rpc("neighborhood_counts");
+    setHoods((data ?? []).map((r) => ({ neighborhood: r.neighborhood, parcels: Number(r.parcels) })));
+  };
+  useEffect(() => { void loadHoods(); }, []);
+
+  const uploadHoods = async (file: File) => {
+    try {
+      const rows = parseNeighborhoodCsv(await file.text());
+      if (!rows.length) throw new Error("No parcel/neighborhood pairs found. Save the file as plain CSV with a Parcel and Neighborhood column.");
+      const n = new Set(rows.map((r) => r.neighborhood)).size;
+      if (!confirm(`Replace the neighborhood list with ${rows.length} parcels in ${n} neighborhoods?`)) return;
+      setBusy("Clearing old list…");
+      const del = await supabase.from("neighborhood_parcels").delete().neq("parcel_id", "");
+      if (del.error) throw del.error;
+      const now = new Date().toISOString();
+      for (let i = 0; i < rows.length; i += 1000) {
+        setBusy(`Uploading ${Math.min(i + 1000, rows.length)} of ${rows.length}…`);
+        const { error } = await supabase.from("neighborhood_parcels").insert(rows.slice(i, i + 1000).map((r) => ({ parcel_id: r.pin, neighborhood: r.neighborhood, uploaded_at: now })));
+        if (error) throw error;
+      }
+      toast.success(`Uploaded ${rows.length} parcels in ${n} neighborhoods.`);
+      await loadHoods();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Upload failed.");
+    } finally { setBusy(null); if (fileRef.current) fileRef.current.value = ""; }
+  };
+
+  const startHood = async () => {
+    if (!hood) return;
+    try {
+      setBusy("Loading neighborhood parcels…");
+      const pins: string[] = [];
+      for (let from = 0; ; from += 1000) {
+        const { data, error } = await supabase.from("neighborhood_parcels").select("parcel_id").eq("neighborhood", hood).range(from, from + 999);
+        if (error) throw error;
+        pins.push(...(data ?? []).map((r) => r.parcel_id));
+        if (!data || data.length < 1000) break;
+      }
+      setBusy(`Pulling ${pins.length} parcels from the county…`);
+      const feats = await parcelsByIds(pins, "*");
+      const parcels = feats.map(toSweepParcel);
+      if (!parcels.length) throw new Error("The county returned no parcels for that neighborhood.");
+      const roads = planRoads(parcels);
+      const s: Sweep = { id: crypto.randomUUID(), name: hood, township: null, roads, parcels, created: new Date().toISOString() };
+      persist([s, ...sweeps]); setActiveId(s.id);
+      toast.success(`Neighborhood ${hood}: ${parcels.length} parcels on ${roads.length} roads, route planned.`);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Couldn't load that neighborhood.");
+    } finally { setBusy(null); }
+  };
 
   return (
     <div className="flex h-dvh flex-col bg-background">
@@ -58,6 +114,26 @@ function RevalPage() {
               <h1 className="font-display text-2xl font-extrabold">Reval sweeps</h1>
               <p className="text-sm text-muted-foreground">Build a neighborhood from its roads, uncheck houses outside it, then walk it odds up and evens back.</p>
             </div>
+            <div className="space-y-2 rounded-lg border bg-card p-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="text-sm font-semibold">Start from a neighborhood</div>
+                <input ref={fileRef} type="file" accept=".csv,text/csv" className="hidden" onChange={(e) => e.target.files?.[0] && uploadHoods(e.target.files[0])} />
+                <Button size="sm" variant="outline" disabled={!!busy} onClick={() => fileRef.current?.click()}><Upload className="h-4 w-4" /> Upload neighborhoods</Button>
+              </div>
+              {hoods.length ? (
+                <div className="flex gap-2">
+                  <select value={hood} onChange={(e) => setHood(e.target.value)} aria-label="Neighborhood" className="h-10 min-w-0 flex-1 rounded-md border border-input bg-background px-3 text-sm">
+                    <option value="">Choose a neighborhood…</option>
+                    {hoods.map((h) => <option key={h.neighborhood} value={h.neighborhood}>{h.neighborhood} · {h.parcels} parcels</option>)}
+                  </select>
+                  <Button disabled={!hood || !!busy} onClick={() => void startHood()}>Start sweep</Button>
+                </div>
+              ) : (
+                <p className="text-xs text-muted-foreground">Upload a CSV with a Parcel column and a Neighborhood column to pick neighborhoods here.</p>
+              )}
+              {busy && <p className="flex items-center gap-2 text-xs text-muted-foreground"><Loader2 className="h-3 w-3 animate-spin" /> {busy}</p>}
+            </div>
+            <p className="text-xs text-muted-foreground">Or build one by hand from its roads:</p>
             <form
               className="flex gap-2"
               onSubmit={(e) => {
@@ -94,6 +170,15 @@ function RevalPage() {
       </main>
     </div>
   );
+}
+
+function toSweepParcel(f: ParcelFeature): SweepParcel {
+  const pr = f.properties, c = featureCenter(f);
+  const street = [pr.StreetDirection, pr.StreetName, pr.StreetType].filter(Boolean).join(" ").toUpperCase() || "NO ROAD LISTED";
+  return {
+    pin: pr.Parcel, house: pr.HouseNumber ?? null, street, address: propertyAddress(pr), owner: pr.Name1 ?? null,
+    lat: c ? c[0] : null, lng: c ? c[1] : null, included: true, status: "pending", note: "", reviewedAt: null,
+  };
 }
 
 function useGps() {
@@ -136,14 +221,7 @@ function SweepView({ sweep, onChange, onBack }: { sweep: Sweep; onChange: (s: Sw
     try {
       const feats = await parcelsOnStreet(road);
       const known = new Set(sweep.parcels.map((p) => p.pin));
-      const added: SweepParcel[] = feats.filter((f) => !known.has(f.properties.Parcel)).map((f) => {
-        const pr = f.properties, c = featureCenter(f);
-        const street = [pr.StreetDirection, pr.StreetName, pr.StreetType].filter(Boolean).join(" ").toUpperCase();
-        return {
-          pin: pr.Parcel, house: pr.HouseNumber ?? null, street, address: propertyAddress(pr), owner: pr.Name1 ?? null,
-          lat: c ? c[0] : null, lng: c ? c[1] : null, included: true, status: "pending", note: "", reviewedAt: null,
-        };
-      });
+      const added: SweepParcel[] = feats.filter((f) => !known.has(f.properties.Parcel)).map(toSweepParcel);
       if (!added.length) { toast.error(feats.length ? "Those parcels are already in this sweep." : "No parcels found on that road."); return; }
       const roads = [...sweep.roads, ...new Set(added.map((p) => p.street))].filter((r, i, a) => a.indexOf(r) === i);
       onChange({ ...sweep, roads, parcels: [...sweep.parcels, ...added] });
