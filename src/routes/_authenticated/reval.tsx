@@ -90,7 +90,7 @@ function RevalPage() {
         if (!data || data.length < 1000) break;
       }
       setBusy(`Pulling ${pins.length} parcels from the county…`);
-      const feats = await parcelsByIds(pins);
+      const feats = await parcelsByIds(pins, "*");
       const parcels = feats.map(toSweepParcel);
       if (!parcels.length) throw new Error("The county returned no parcels for that neighborhood.");
       const roads = planRoads(parcels);
