@@ -8,6 +8,7 @@ const TARGETS: Record<string, string> = {
   voting: "https://gis.co.surry.nc.us/arcgis/rest/services/VotingDistricts/MapServer/0/query",
   zoning_county: "https://gis.co.surry.nc.us/arcgis/rest/services/Website_Map/MapServer/52/query",
   zoning_muni: "https://gis.co.surry.nc.us/arcgis/rest/services/Website_Map/MapServer/51/query",
+  roads: "https://gis.co.surry.nc.us/arcgis/rest/services/Website_Map/MapServer/7/query",
 };
 
 export const Route = createFileRoute("/api/public/county-gis")({

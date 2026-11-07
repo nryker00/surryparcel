@@ -38,7 +38,7 @@ export type ParcelFeature = {
 };
 
 // Try the county server directly; if the browser can't reach it, relay through our own server.
-export type CountyLayer = "parcels" | "structures" | "voting" | "zoning_county" | "zoning_muni";
+export type CountyLayer = "parcels" | "structures" | "voting" | "zoning_county" | "zoning_muni" | "roads";
 export async function countyFetch(directUrl: string, layer: CountyLayer, qs: string): Promise<Response> {
   try {
     const r = await fetch(`${directUrl}?${qs}`);
