@@ -12,9 +12,9 @@ export type SweepParcel = {
   note: string;
   reviewedAt: string | null;
 };
-export type Sweep = { id: string; name: string; township: string | null; roads: string[]; parcels: SweepParcel[]; created: string; routePins?: string[]; routePath?: [number, number][]; routeMiles?: number };
+export type Sweep = { id: string; name: string; township: string | null; roads: string[]; parcels: SweepParcel[]; created: string; routePins?: string[] | undefined; routePath?: [number, number][] | undefined; routeMiles?: number | undefined };
 
-export function hasBuilding(p: { ParcelBuildingValue?: number | null }): boolean {
+export function hasBuilding(p: { ParcelBuildingValue?: number | null | undefined }): boolean {
   return p.ParcelBuildingValue != null && Number(p.ParcelBuildingValue) > 0;
 }
 
