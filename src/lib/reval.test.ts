@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { changedCsv, orderRoad, sweepOrder, type SweepParcel } from "./reval";
+import { changedCsv, hasBuilding, orderRoad, sweepOrder, type SweepParcel } from "./reval";
 
 const p = (house: number | null, extra: Partial<SweepParcel> = {}): SweepParcel => ({
   pin: `P${house}`, house, street: "OAK RIDGE RD", address: `${house} OAK RIDGE RD`, owner: null, lat: null, lng: null,
@@ -7,6 +7,13 @@ const p = (house: number | null, extra: Partial<SweepParcel> = {}): SweepParcel 
 });
 
 describe("reval sweep order", () => {
+  it("omits parcels without a positive building value", () => {
+    expect([undefined, null, 0, -1, 100].filter((value) => hasBuilding({ ParcelBuildingValue: value }))).toEqual([100]);
+  });
+  it("uses the connected route order and skips excluded stops", () => {
+    const parcels = [p(101), p(103, { street: "SIDE RD" }), p(102), p(104, { included: false })];
+    expect(sweepOrder(parcels, ["OAK RIDGE RD", "SIDE RD"], ["P101", "P103", "P104", "P102"]).map((x) => x.pin)).toEqual(["P101", "P103", "P102"]);
+  });
   it("walks odd addresses ascending, then even addresses descending", () => {
     const order = orderRoad([p(112), p(105), p(124), p(101), p(109), p(102)]).map((x) => x.house);
     expect(order).toEqual([101, 105, 109, 124, 112, 102]);
