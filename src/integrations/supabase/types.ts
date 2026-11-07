@@ -17,16 +17,19 @@ export type Database = {
       neighborhood_parcels: {
         Row: {
           neighborhood: string
+          neighborhood_name: string | null
           parcel_id: string
           uploaded_at: string
         }
         Insert: {
           neighborhood: string
+          neighborhood_name?: string | null
           parcel_id: string
           uploaded_at?: string
         }
         Update: {
           neighborhood?: string
+          neighborhood_name?: string | null
           parcel_id?: string
           uploaded_at?: string
         }
@@ -203,6 +206,14 @@ export type Database = {
         Args: never
         Returns: {
           neighborhood: string
+          parcels: number
+        }[]
+      }
+      neighborhood_labels: {
+        Args: never
+        Returns: {
+          neighborhood: string
+          neighborhood_name: string
           parcels: number
         }[]
       }
