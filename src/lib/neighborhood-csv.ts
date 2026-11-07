@@ -20,21 +20,27 @@ function splitRow(line: string): string[] {
 const PIN_HEADS = ["parcel", "pin", "parcelid", "parcelnumber", "parcelno"];
 const NBHD_HEADS = ["neighborhood", "neighbourhood", "nbhd", "nbhdcode", "neighborhoodcode", "nbr", "nh", "nbhood"];
 
-export function parseNeighborhoodCsv(text: string): { pin: string; neighborhood: string }[] {
+export function neighborhoodLabel(code: string, name?: string | null): string {
+  return name?.trim() ? `${code} - ${name.trim()}` : code;
+}
+
+export function parseNeighborhoodCsv(text: string): { pin: string; neighborhood: string; neighborhoodName?: string }[] {
   const lines = text.replace(/^\uFEFF/, "").split(/\r?\n/).filter((l) => l.trim());
   if (!lines.length) return [];
   const head = splitRow(lines[0] ?? "").map((h) => h.toLowerCase().replace(/[^a-z]/g, ""));
   let pc = head.findIndex((h) => PIN_HEADS.includes(h));
   let nc = head.findIndex((h) => NBHD_HEADS.includes(h));
+  const nameCol = head.findIndex((h) => ["neighborhoodname", "neighbourhoodname", "nbhdname"].includes(h));
   const hasHeader = pc >= 0 || nc >= 0 || !/\d{6,}/.test(lines[0] ?? "");
   if (pc < 0) pc = nc === 0 ? 1 : 0;
   if (nc < 0) nc = pc === 1 ? 0 : 1;
-  const seen = new Map<string, string>();
+  const seen = new Map<string, { neighborhood: string; neighborhoodName?: string }>();
   for (const l of lines.slice(hasHeader ? 1 : 0)) {
     const cells = splitRow(l);
     const pin = (cells[pc] ?? "").replace(/[^0-9A-Za-z]/g, "");
     const nb = (cells[nc] ?? "").trim();
-    if (pin && nb && !seen.has(pin)) seen.set(pin, nb);
+    const neighborhoodName = nameCol >= 0 ? cells[nameCol]?.trim() : undefined;
+    if (pin && nb && !seen.has(pin)) seen.set(pin, { neighborhood: nb, ...(neighborhoodName ? { neighborhoodName } : {}) });
   }
-  return [...seen].map(([pin, neighborhood]) => ({ pin, neighborhood }));
+  return [...seen].map(([pin, values]) => ({ pin, ...values }));
 }

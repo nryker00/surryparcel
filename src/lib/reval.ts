@@ -12,7 +12,11 @@ export type SweepParcel = {
   note: string;
   reviewedAt: string | null;
 };
-export type Sweep = { id: string; name: string; township: string | null; roads: string[]; parcels: SweepParcel[]; created: string };
+export type Sweep = { id: string; name: string; township: string | null; roads: string[]; parcels: SweepParcel[]; created: string; routePins?: string[] | undefined; routePath?: [number, number][] | undefined; routeMiles?: number | undefined };
+
+export function hasBuilding(p: { ParcelBuildingValue?: number | null | undefined }): boolean {
+  return p.ParcelBuildingValue != null && Number(p.ParcelBuildingValue) > 0;
+}
 
 /** Road walk order: odd numbers ascending (up one side), then even numbers descending (back down the other). */
 export function orderRoad<T extends { house: number | null; pin: string }>(list: T[]): T[] {
@@ -49,8 +53,16 @@ export function planRoads(parcels: SweepParcel[], start?: { lat: number; lng: nu
 }
 
 /** Full walk order: roads in the given order, each road odds-ascending then evens-descending. */
-export function sweepOrder(parcels: SweepParcel[], roads: string[]): SweepParcel[] {
-  return roads.flatMap((r) => orderRoad(parcels.filter((p) => p.street === r && p.included)));
+export function sweepOrder(parcels: SweepParcel[], roads: string[], routePins?: string[]): SweepParcel[] {
+  const ordinary = roads.flatMap((r) => orderRoad(parcels.filter((p) => p.street === r && p.included)));
+  if (!routePins) return ordinary;
+  const byPin = new Map(ordinary.map((p) => [p.pin, p]));
+  const planned: SweepParcel[] = [];
+  for (const pin of routePins) {
+    const p = byPin.get(pin);
+    if (p) { planned.push(p); byPin.delete(pin); }
+  }
+  return [...planned, ...ordinary.filter((p) => byPin.has(p.pin))];
 }
 
 export function distanceFt(a: { lat: number; lng: number }, b: { lat: number; lng: number }) {
@@ -70,7 +82,7 @@ export function bearingDeg(a: { lat: number; lng: number }, b: { lat: number; ln
 const csvCell = (v: unknown) => `"${String(v ?? "").replace(/"/g, '""')}"`;
 /** CSV of only the parcels marked changed. */
 export function changedCsv(sweep: Sweep): string {
-  const rows = sweepOrder(sweep.parcels, sweep.roads).filter((p) => p.status === "changed");
+  const rows = sweepOrder(sweep.parcels, sweep.roads, sweep.routePins).filter((p) => p.status === "changed");
   const head = ["Neighborhood", "PIN", "Address", "Owner", "Note", "Reviewed"];
   return [head, ...rows.map((p) => [sweep.name, p.pin, p.address, p.owner, p.note, p.reviewedAt])].map((r) => r.map(csvCell).join(",")).join("\n");
 }
