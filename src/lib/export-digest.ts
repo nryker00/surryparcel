@@ -1,4 +1,22 @@
 export const EXPORT_AGE_MS = 24 * 60 * 60 * 1000;
+export const FILE_LIFETIME_SECONDS = 72 * 60 * 60;
+
+/** Both UTC candidates fire daily; only the Eastern 7 AM candidate sends. */
+export function isDigestTime(now = new Date()): boolean {
+  return new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hour: '2-digit', hourCycle: 'h23' }).format(now) === '07';
+}
+
+export function exportFilePath(path: string, id: string, expiresMs: number): string {
+  const slash = path.lastIndexOf('/');
+  const ext = path.split('.').pop() ?? 'bin';
+  return `${path.slice(0, slash + 1)}email-export-${expiresMs}-${id}.${ext}`;
+}
+
+export function fileExpired(name: string, createdAt: string, now = Date.now()): boolean {
+  const match = /^email-export-(\d+)-/.exec(name);
+  const expires = match?.[1] ? Number(match[1]) : Date.parse(createdAt) + FILE_LIFETIME_SECONDS * 1000;
+  return now >= expires;
+}
 
 export interface DigestNote { parcel_id: string; parcel_address: string | null; body: string; tags: string[] | null }
 export interface DigestFile { parcel_id: string; name: string; url: string }

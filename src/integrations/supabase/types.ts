@@ -114,6 +114,7 @@ export type Database = {
         Row: {
           caption: string | null
           created_at: string
+          exported_at: string | null
           id: string
           parcel_id: string
           storage_path: string
@@ -123,6 +124,7 @@ export type Database = {
         Insert: {
           caption?: string | null
           created_at?: string
+          exported_at?: string | null
           id?: string
           parcel_id: string
           storage_path: string
@@ -131,6 +133,7 @@ export type Database = {
         Update: {
           caption?: string | null
           created_at?: string
+          exported_at?: string | null
           id?: string
           parcel_id?: string
           storage_path?: string

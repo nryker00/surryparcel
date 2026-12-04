@@ -1,0 +1,2 @@
+ALTER TABLE public.parcel_photos ADD COLUMN exported_at timestamptz;
+COMMENT ON COLUMN public.parcel_photos.exported_at IS 'Confirmed daily export time; null means not yet exported. Original files retain the existing 72-hour lifetime.';

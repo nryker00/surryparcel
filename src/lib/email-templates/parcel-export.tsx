@@ -55,7 +55,7 @@ export const template = {
     parcels: [
       { parcelId: '498900549968', address: '123 Main St', notes: [{ body: 'Example field note.', tags: ['Visited'] }], files: [{ name: 'Photo 1', url: 'https://example.com' }] },
     ],
-    expiresAt: 'in 24 hours',
+    expiresAt: 'in 3 days',
   },
 } satisfies TemplateEntry
 
