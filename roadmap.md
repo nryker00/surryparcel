@@ -1,7 +1,7 @@
 # Requested changes
-- [ ] Import neighborhood code and name, ignoring Tax Year and preserving leading zeros.
-- [ ] Omit parcels without positive building value from new Reval sweeps.
-- [ ] Plan connected neighborhood routes with side-road detours and verify the workflow.
+- [x] Import neighborhood code and name, ignoring Tax Year and preserving leading zeros; verified a signed-in CSV upload and restored the original shared test list.
+- [x] Omit parcels without positive building value from new Reval sweeps; concrete filtering tests passed.
+- [x] Plan connected neighborhood routes with side-road detours; 12 tests passed and a live county sweep opened successfully. Routes are walking-order heuristics, not guaranteed shortest driving tours.
 - [x] Add screen-awake toggle, Android home-screen shortcuts, and field-action haptics; tests and signed-in shortcut checks passed (physical S25 behavior remains untested).
 - [x] Add S Pen hover magnification and parcel air inspection without changing selection.
 - [x] Finish and verify S Pen sketching and full-screen controls.
