@@ -21,6 +21,7 @@ export type Database = {
           parcel_id: string
           uploaded_at: string
         }
+        ComputedFields: never
         Insert: {
           neighborhood: string
           neighborhood_name?: string | null
@@ -45,6 +46,7 @@ export type Database = {
           parcel_owner: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -79,6 +81,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           body?: string
           created_at?: string
@@ -116,6 +119,7 @@ export type Database = {
           storage_path: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           caption?: string | null
           created_at?: string
@@ -143,6 +147,7 @@ export type Database = {
           parcel_owner: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -173,6 +178,7 @@ export type Database = {
           seen_at: string
           uc_detail: string | null
         }
+        ComputedFields: never
         Insert: {
           card_count?: number | null
           checked_at?: string | null
@@ -203,14 +209,14 @@ export type Database = {
     }
     Functions: {
       neighborhood_counts: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           neighborhood: string
           parcels: number
         }[]
       }
       neighborhood_labels: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           neighborhood: string
           neighborhood_name: string
