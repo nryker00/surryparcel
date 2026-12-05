@@ -1,4 +1,5 @@
 # Requested changes
+- [ ] Replace road buckets with a connected driver-side two-pass sweep, test junction timing and verify the signed-in Reval flow.
 - [x] Set daily digest timing to 7 AM Eastern year-round; keep original files for three days and emailed copies through three-day link expiry. Eleven tests passed; signed-in settings and unauthorized-send rejection verified. Publish to activate the revised scheduled handler; no real email was sent during testing.
 - [x] Import neighborhood code and name, ignoring Tax Year and preserving leading zeros; verified a signed-in CSV upload and restored the original shared test list.
 - [x] Omit parcels without positive building value from new Reval sweeps; concrete filtering tests passed.

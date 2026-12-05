@@ -1,15 +1,16 @@
 import createGraph from "ngraph.graph";
 import { aStar } from "ngraph.path";
-import { distanceFt, orderRoad, type SweepParcel } from "./reval";
+import { distanceFt, type SweepParcel } from "./reval";
 
 type Point = { lat: number; lng: number };
 export type RoadFeature = { geometry: { type: "LineString" | "MultiLineString"; coordinates: number[][] | number[][][] }; properties: { STREET?: string; ONEWAY?: string | null } };
-export type ConnectedRoute = { routePins: string[]; routePath: [number, number][]; routeMiles: number };
+export type ConnectedRoute = { routePins: string[]; routePath: [number, number][]; routeMiles: number; routeMode: "driver-side"; routeUncertainPins: string[] };
 const key = (p: Point) => `${p.lat.toFixed(5)},${p.lng.toFixed(5)}`;
 const roadKey = (s: string) => s.toUpperCase().replace(/\b(ROAD|STREET|DRIVE|LANE|AVENUE|COURT|CIRCLE|TRAIL|HIGHWAY)\b/g, (v) => ({ ROAD: "RD", STREET: "ST", DRIVE: "DR", LANE: "LN", AVENUE: "AVE", COURT: "CT", CIRCLE: "CIR", TRAIL: "TRL", HIGHWAY: "HWY" })[v] ?? v).replace(/[^A-Z0-9]/g, "");
 
-/** County centerline paths, with side-road sweeps inserted when a junction is encountered.
- * Keeps each road's odd/even order. Shortest graph paths connect stops; not a TSP optimum.
+/** A pruned shortest-path tree, swept left-first in both directions.
+ * Parcel geometry determines the inspection pass, not address parity.
+ * This is an inspection heuristic, not turn-restricted navigation or a TSP optimum.
  */
 export function connectedRoute(parcels: SweepParcel[], features: RoadFeature[], start?: Point | null): ConnectedRoute {
   const stops = parcels.filter((p) => p.included);
@@ -46,7 +47,8 @@ export function connectedRoute(parcels: SweepParcel[], features: RoadFeature[], 
     if (hit.distance <= 6) s.points.push({ t: hit.t, id, point: p });
   }
   const stopNodes = new Map<string, string>();
-  const roadsAt = new Map<string, Set<string>>();
+  const placement = new Map<string, { a: Point; b: Point; side: number }>();
+  const routeUncertainPins: string[] = [];
   for (const p of stops) {
     if (p.lat == null || p.lng == null) continue;
     const matches = segments.filter((s) => s.road === roadKey(p.street));
@@ -60,12 +62,14 @@ export function connectedRoute(parcels: SweepParcel[], features: RoadFeature[], 
     const id = key(best.point);
     best.segment.points.push({ t: best.t, id, point: best.point });
     stopNodes.set(p.pin, id);
+    const side = (best.segment.b.lng - best.segment.a.lng) * (p.lat - best.point.lat) - (best.segment.b.lat - best.segment.a.lat) * (p.lng - best.point.lng);
+    placement.set(p.pin, { a: best.segment.a, b: best.segment.b, side });
+    if (best.distance < 6) routeUncertainPins.push(p.pin);
   }
   for (const s of segments) {
     s.points.sort((a, b) => a.t - b.t);
     for (const p of s.points) {
       graph.addNode(p.id, p.point);
-      const roads = roadsAt.get(p.id) ?? new Set<string>(); roads.add(s.road); roadsAt.set(p.id, roads);
     }
     for (let i = 1; i < s.points.length; i++) {
       const a = s.points[i - 1], b = s.points[i];
@@ -82,55 +86,88 @@ export function connectedRoute(parcels: SweepParcel[], features: RoadFeature[], 
     if (!nodes.length) throw new Error("These roads do not form a connected route in the county data. Exclude disconnected roads or plan them as a separate sweep.");
     paths.set(k, nodes); return nodes;
   };
-  const groups = new Map<string, SweepParcel[]>();
-  for (const p of stops) { const r = roadKey(p.street); groups.set(r, [...(groups.get(r) ?? []), p]); }
-  for (const [r, list] of groups) groups.set(r, orderRoad(list));
-  const firsts = [...groups.entries()].map(([road, list]) => ({ road, node: stopNodes.get(list[0]?.pin ?? "") }));
-  firsts.sort((a, b) => {
-    if (!start) return a.road.localeCompare(b.road);
-    const ap = a.node ? graph.getNode(a.node)?.data : null, bp = b.node ? graph.getNode(b.node)?.data : null;
-    return (ap ? distanceFt(start, ap) : Infinity) - (bp ? distanceFt(start, bp) : Infinity);
+  // Join every stop through shortest county-road paths, then discard unused roads.
+  // Starting at a tree leaf avoids an unnecessary extra partial pass without GPS.
+  const orderedStops = [...stops].sort((a, b) => {
+    if (!start) return (a.lng ?? 0) - (b.lng ?? 0) || (a.lat ?? 0) - (b.lat ?? 0) || a.pin.localeCompare(b.pin);
+    return distanceFt(start, { lat: a.lat ?? 0, lng: a.lng ?? 0 }) - distanceFt(start, { lat: b.lat ?? 0, lng: b.lng ?? 0 });
   });
-  const initial = firsts[0];
-  if (!initial?.node) throw new Error("No mapped stops found.");
-  // Validate the complete connected component before changing any route.
-  for (const node of stopNodes.values()) path(initial.node, node);
-  const visited = new Set<string>();
-  const routePins: string[] = [], nodePath: string[] = [initial.node];
-  let here = initial.node;
-  const append = (node: string) => { if (nodePath[nodePath.length - 1] !== node) nodePath.push(node); here = node; };
-  const visitRoad = (road: string, returnTo?: string) => {
-    if (visited.has(road)) return;
-    visited.add(road);
-    const walkTo = (destination: string, allowBranches: boolean) => {
-      // Recalculate from the junction after each detour; no straight-line jumps.
-      for (const node of path(here, destination)) {
-        append(node);
-        if (allowBranches) for (const branch of roadsAt.get(node) ?? []) {
-          if (groups.has(branch) && !visited.has(branch)) visitRoad(branch, node);
-        }
-      }
-    };
-    for (const p of groups.get(road) ?? []) {
-      const node = stopNodes.get(p.pin);
-      if (!node) continue;
-      walkTo(node, true); routePins.push(p.pin);
-    }
-    if (returnTo) walkTo(returnTo, true);
+  const anchor = stopNodes.get(orderedStops[0]?.pin ?? "");
+  if (!anchor) throw new Error("No mapped stops found.");
+  const tree = new Map<string, Set<string>>();
+  const connect = (a: string, b: string) => {
+    const aa = tree.get(a) ?? new Set<string>(), bb = tree.get(b) ?? new Set<string>();
+    aa.add(b); bb.add(a); tree.set(a, aa); tree.set(b, bb);
   };
-  visitRoad(initial.road);
-  while (visited.size < groups.size) {
-    const candidates = firsts.filter((r) => !visited.has(r.road) && r.node);
-    candidates.sort((a, b) => {
-      const length = (node?: string) => node ? path(here, node).reduce((sum, id, i, nodes) => {
-        const prev = nodes[i - 1], p = graph.getNode(id)?.data, q = prev ? graph.getNode(prev)?.data : null;
-        return sum + (p && q ? distanceFt(p, q) : 0);
-      }, 0) : Infinity;
-      return length(a.node) - length(b.node);
-    });
-    const road = candidates[0]; if (!road) break; visitRoad(road.road);
+  tree.set(anchor, new Set());
+  // A shortest-path parent tree keeps road loops connected without duplicate visits.
+  const attached = new Set<string>([anchor]);
+  for (const node of stopNodes.values()) {
+    const nodes = path(anchor, node);
+    for (let i = 1; i < nodes.length; i++) {
+      const a = nodes[i - 1], b = nodes[i];
+      if (a && b && !attached.has(b)) { connect(a, b); attached.add(b); }
+    }
   }
-  const routePath: [number, number][] = nodePath.map((id) => { const p = graph.getNode(id)?.data; return [p?.lat ?? 0, p?.lng ?? 0]; });
+  const point = (id: string) => {
+    const p = graph.getNode(id)?.data;
+    if (!p) throw new Error("A county road connection is missing.");
+    return p;
+  };
+  const roots = [...tree.keys()].filter((id) => start || (tree.get(id)?.size ?? 0) <= 1);
+  roots.sort((a, b) => start ? distanceFt(start, point(a)) - distanceFt(start, point(b)) : point(a).lng - point(b).lng || point(a).lat - point(b).lat);
+  const root = roots[0] ?? anchor;
+  const atNode = new Map<string, SweepParcel[]>();
+  for (const p of stops) {
+    const node = stopNodes.get(p.pin);
+    if (node) atNode.set(node, [...(atNode.get(node) ?? []), p]);
+  }
+  const routePins: string[] = [], nodePath = [root], inspected = new Set<string>();
+  const uncertain = new Set(routeUncertainPins);
+  const inspect = (node: string, from: Point, to: Point) => {
+    for (const p of atNode.get(node) ?? []) {
+      const hit = placement.get(p.pin);
+      if (!hit || inspected.has(p.pin)) continue;
+      const dot = (hit.b.lng - hit.a.lng) * (to.lng - from.lng) + (hit.b.lat - hit.a.lat) * (to.lat - from.lat);
+      if (uncertain.has(p.pin) || hit.side * dot > 0) { routePins.push(p.pin); inspected.add(p.pin); }
+    }
+  };
+  // Iterative DFS avoids stack overflow on large county centerline datasets.
+  type Frame = { node: string; parent: string | null; children: string[]; index: number };
+  const frame = (node: string, parent: string | null): Frame => {
+    const origin = point(node), incoming = parent ? point(parent) : null;
+    const children = [...(tree.get(node) ?? [])].filter((id) => id !== parent);
+    if (incoming) children.sort((a, b) => {
+      const angle = (id: string) => {
+        const q = point(id), scale = Math.cos(origin.lat * Math.PI / 180);
+        const dx = (origin.lng - incoming.lng) * scale, dy = origin.lat - incoming.lat;
+        const ex = (q.lng - origin.lng) * scale, ey = q.lat - origin.lat;
+        return Math.atan2(dx * ey - dy * ex, dx * ex + dy * ey);
+      };
+      return angle(b) - angle(a) || a.localeCompare(b);
+    });
+    return { node, parent, children, index: 0 };
+  };
+  const stack: Frame[] = [frame(root, null)];
+  const travel = (a: string, b: string) => {
+    inspect(a, point(a), point(b));
+    nodePath.push(b);
+    inspect(b, point(a), point(b));
+  };
+  while (stack.length) {
+    const current = stack[stack.length - 1];
+    if (!current) break;
+    const child = current.children[current.index++];
+    if (child) { travel(current.node, child); stack.push(frame(child, current.node)); }
+    else { stack.pop(); if (current.parent) travel(current.node, current.parent); }
+  }
+  // A single co-located stop has no travel direction to classify.
+  if (tree.size === 1) for (const p of stops) {
+    routePins.push(p.pin); inspected.add(p.pin);
+    if (!uncertain.has(p.pin)) routeUncertainPins.push(p.pin);
+  }
+  if (inspected.size !== stops.length) throw new Error("Some properties' road side could not be determined. Check their addresses or exclude them before planning.");
+  const routePath: [number, number][] = nodePath.map((id) => { const p = point(id); return [p.lat, p.lng]; });
   const feet = routePath.reduce((sum, p, i) => { const prev = routePath[i - 1]; return sum + (prev ? distanceFt({ lat: prev[0], lng: prev[1] }, { lat: p[0], lng: p[1] }) : 0); }, 0);
-  return { routePins, routePath, routeMiles: feet / 5280 };
+  return { routePins, routePath, routeMiles: feet / 5280, routeMode: "driver-side", routeUncertainPins };
 }

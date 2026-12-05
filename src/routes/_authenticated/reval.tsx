@@ -21,9 +21,9 @@ export const Route = createFileRoute("/_authenticated/reval")({
   head: () => ({
     meta: [
       { title: "Reval sweeps — Surry County Tax Office" },
-      { name: "description", content: "Walk a neighborhood road by road, review each parcel, dictate notes, and export changes." },
+      { name: "description", content: "Inspect neighborhoods in a driver-side vehicle sweep, review parcels, dictate notes, and export changes." },
       { property: "og:title", content: "Reval sweeps — Surry County Tax Office" },
-      { property: "og:description", content: "Walk a neighborhood road by road, review each parcel, dictate notes, and export changes." },
+      { property: "og:description", content: "Inspect neighborhoods in a driver-side vehicle sweep, review parcels, dictate notes, and export changes." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
@@ -118,7 +118,6 @@ function RevalPage() {
           <div className="space-y-4">
             <div>
               <h1 className="font-display text-2xl font-extrabold">Reval sweeps</h1>
-              <p className="text-sm text-muted-foreground">Build a neighborhood from its roads, uncheck houses outside it, then walk it odds up and evens back.</p>
             </div>
             <div className="space-y-2 rounded-lg border bg-card p-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -219,14 +218,14 @@ function SweepView({ sweep, onChange, onBack }: { sweep: Sweep; onChange: (s: Sw
   const { pos, heading } = useGps();
 
   const patch = (pin: string, ch: Partial<SweepParcel>) =>
-    onChange({ ...sweep, ...(ch.included !== undefined ? { routePins: undefined, routePath: undefined, routeMiles: undefined } : {}), parcels: sweep.parcels.map((p) => (p.pin === pin ? { ...p, ...ch } : p)) });
+    onChange({ ...sweep, ...(ch.included !== undefined ? { routePins: undefined, routePath: undefined, routeMiles: undefined, routeMode: undefined, routeUncertainPins: undefined } : {}), parcels: sweep.parcels.map((p) => (p.pin === pin ? { ...p, ...ch } : p)) });
 
   const planRoute = async () => {
     setLoading(true);
     try {
       const route = await planConnectedRoute(sweep.parcels, pos);
       onChange({ ...sweep, ...route }); setIdx(0);
-      toast.success(`Connected route planned: ${route.routeMiles.toFixed(1)} miles.`);
+      toast.success(`Driver-side sweep planned: ${route.routeMiles.toFixed(1)} miles.`);
     } catch (e) { toast.error(e instanceof Error ? e.message : "Couldn't connect these roads."); }
     finally { setLoading(false); }
   };
@@ -240,7 +239,7 @@ function SweepView({ sweep, onChange, onBack }: { sweep: Sweep; onChange: (s: Sw
       const added: SweepParcel[] = feats.filter((f) => hasBuilding(f.properties) && !known.has(f.properties.Parcel)).map(toSweepParcel);
       if (!added.length) { toast.error(feats.length ? "Those parcels are already in this sweep." : "No parcels found on that road."); return; }
       const roads = [...sweep.roads, ...new Set(added.map((p) => p.street))].filter((r, i, a) => a.indexOf(r) === i);
-      onChange({ ...sweep, roads, parcels: [...sweep.parcels, ...added], routePins: undefined, routePath: undefined, routeMiles: undefined });
+      onChange({ ...sweep, roads, parcels: [...sweep.parcels, ...added], routePins: undefined, routePath: undefined, routeMiles: undefined, routeMode: undefined, routeUncertainPins: undefined });
       toast.success(`Added ${added.length} parcels. Uncheck any outside the neighborhood.`);
       setRoad("");
     } catch (e) {
@@ -268,21 +267,22 @@ function SweepView({ sweep, onChange, onBack }: { sweep: Sweep; onChange: (s: Sw
         <Badge variant="secondary">{done}/{inc.length}</Badge>
         <div className="ml-auto flex gap-1">
           <Button size="sm" variant={mode === "setup" ? "default" : "outline"} onClick={() => setMode("setup")}>Roads</Button>
-          <Button size="sm" variant={mode === "walk" ? "default" : "outline"} onClick={() => setMode("walk")} disabled={!inc.length}>Walk</Button>
+          <Button size="sm" variant={mode === "walk" ? "default" : "outline"} onClick={() => setMode("walk")} disabled={!inc.length}>Inspect</Button>
           <Button size="sm" variant="outline" onClick={exportChanged}><Download className="h-4 w-4" /> Export changed</Button>
         </div>
       </div>
 
-      {sweep.routePins && <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground"><RouteIcon className="h-4 w-4" /> Connected road sweep · {sweep.routeMiles?.toFixed(1)} mi <span>· Walking order; follow traffic signs when driving.</span></div>}
+      {sweep.routePins && <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground"><RouteIcon className="h-4 w-4" /> {sweep.routeMode === "driver-side" ? "Driver-side sweep" : "Previous walking route — replan in Roads"} · {sweep.routeMiles?.toFixed(1)} mi <span>· Verify legal turns and turnarounds. Not turn-by-turn navigation.</span></div>}
+      {!!sweep.routeUncertainPins?.length && <p className="text-xs text-destructive">Road side uncertain for {sweep.routeUncertainPins.length} properties; verify their position before inspection.</p>}
       {mode === "setup" ? (
         <div className="space-y-3">
           <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); void addRoad(); }}>
             <Input value={road} onChange={(e) => setRoad(e.target.value)} placeholder="Road name, e.g. Oak Ridge Rd" />
             <Button type="submit" disabled={loading}><Plus className="h-4 w-4" /> {loading ? "Loading…" : "Add road"}</Button>
           </form>
-          {sweep.roads.length > 1 && (
+          {inc.length > 0 && (
             <Button variant="outline" size="sm" disabled={loading} onClick={() => void planRoute()}>
-              {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <RouteIcon className="h-4 w-4" />} Plan connected route{pos ? " from my location" : ""}
+              {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <RouteIcon className="h-4 w-4" />} Plan driver-side sweep{pos ? " from my location" : ""}
             </Button>
           )}
           {sweep.roads.map((r, ri) => {
@@ -291,7 +291,7 @@ function SweepView({ sweep, onChange, onBack }: { sweep: Sweep; onChange: (s: Sw
               <section key={r} className="rounded-lg border bg-card">
                 <header className="flex items-center justify-between border-b px-3 py-2">
                   <div className="font-semibold"><span className="mr-2 font-mono text-xs text-muted-foreground">{ri + 1}.</span>{r}</div>
-                  <Button variant="ghost" size="sm" onClick={() => onChange({ ...sweep, roads: sweep.roads.filter((x) => x !== r), parcels: sweep.parcels.filter((p) => p.street !== r), routePins: undefined, routePath: undefined, routeMiles: undefined })}>
+                  <Button variant="ghost" size="sm" onClick={() => onChange({ ...sweep, roads: sweep.roads.filter((x) => x !== r), parcels: sweep.parcels.filter((p) => p.street !== r), routePins: undefined, routePath: undefined, routeMiles: undefined, routeMode: undefined, routeUncertainPins: undefined })}>
                     <Trash2 className="h-4 w-4" />
                   </Button>
                 </header>
@@ -314,6 +314,7 @@ function SweepView({ sweep, onChange, onBack }: { sweep: Sweep; onChange: (s: Sw
           parcel={cur}
           position={`${order.indexOf(cur) + 1} of ${order.length}`}
           next={next && next.pin !== cur.pin ? next : null}
+          sideUncertain={sweep.routeUncertainPins?.includes(cur.pin) ?? false}
           pos={pos}
           heading={heading}
           onPrev={() => setIdx((i) => Math.max(0, i - 1))}
@@ -334,8 +335,8 @@ function SweepView({ sweep, onChange, onBack }: { sweep: Sweep; onChange: (s: Sw
   );
 }
 
-function WalkCard({ parcel, position, next, pos, heading, onPrev, onNext, onSave }: {
-  parcel: SweepParcel; position: string; next: SweepParcel | null; pos: { lat: number; lng: number } | null; heading: number | null;
+function WalkCard({ parcel, position, next, sideUncertain, pos, heading, onPrev, onNext, onSave }: {
+  sideUncertain: boolean; parcel: SweepParcel; position: string; next: SweepParcel | null; pos: { lat: number; lng: number } | null; heading: number | null;
   onPrev: () => void; onNext: () => void; onSave: (s: "nochange" | "changed", note: string) => void;
 }) {
   const [note, setNote] = useState(parcel.note);
@@ -371,6 +372,7 @@ function WalkCard({ parcel, position, next, pos, heading, onPrev, onNext, onSave
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
             <div className="text-xs font-semibold uppercase text-muted-foreground">Stop {position} · {parcel.street}</div>
+            {sideUncertain && <Badge variant="destructive">Verify road side</Badge>}
             <div className="font-display text-2xl font-extrabold">{parcel.address ?? "No address"}</div>
             <div className="text-sm">{parcel.owner}</div>
             <div className="font-mono text-xs text-muted-foreground">PIN {parcel.pin}</div>
