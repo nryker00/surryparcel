@@ -2,7 +2,10 @@ export type VoiceCommand =
   | { kind: "move"; dx: number; dy: number; feet: number }
   | { kind: "undo" }
   | { kind: "close" }
-  | { kind: "newArea" }
+  | { kind: "newArea"; code?: string }
+  | { kind: "squareOff" }
+  | { kind: "adjust"; mode: "add" | "subtract" | "set"; feet: number }
+  | { kind: "bump"; width: number; depth: number; side: "left" | "right" }
   | { kind: "switchEnd" }
   | { kind: "save" }
   | { kind: "code"; code: string };
@@ -49,8 +52,8 @@ function parseNumber(tokens: string[]): number | null {
     if (t === "point") { afterPoint = true; continue; }
     if (t === "hundred" && !afterPoint) { cur = (cur || 1) * 100; seen = true; continue; }
     if (t in WORDS) {
-      if (afterPoint) { if (WORDS[t]! < 10) frac += String(WORDS[t]); }
-      else { cur += WORDS[t]!; seen = true; }
+      if (afterPoint) { const value = WORDS[t]; if (value !== undefined && value < 10) frac += String(value); }
+      else { cur += WORDS[t] ?? 0; seen = true; }
     }
   }
   if (!seen) return null;
@@ -64,7 +67,25 @@ export function parseVoiceCommand(text: string, codes: readonly string[]): Voice
   if (!tokens.length) return null;
   const phrase = ` ${tokens.join(" ")} `;
   if (/ save( the)? sketch /.test(phrase) || phrase === " save ") return { kind: "save" };
-  if (/ (new|next|add) (area|subarea|section) /.test(phrase)) return { kind: "newArea" };
+  const named = Object.keys(CODE_NAMES).sort((a, b) => b.length - a.length).find(n => phrase.includes(` ${n} `));
+  const namedCode = named ? CODE_NAMES[named] : undefined;
+  if (/ (new|next|add) (area|subarea|section) /.test(phrase) || / start /.test(phrase)) {
+    if (namedCode && codes.includes(namedCode)) return { kind: "newArea", code: namedCode };
+    if (namedCode) return null;
+    return { kind: "newArea" };
+  }
+  if (/ square off | snap close /.test(phrase)) return { kind: "squareOff" };
+  const adjustment = clean.match(/^(add|shorten|change to) (.+)$/);
+  if (adjustment) {
+    const feet = parseNumber((adjustment[2] ?? '').split(/\s+/));
+    if (feet === null || feet <= 0) return null;
+    return { kind: "adjust", mode: adjustment[1] === "add" ? "add" : adjustment[1] === "shorten" ? "subtract" : "set", feet };
+  }
+  const bump = clean.match(/^(?:bump out|box out|bay window)(?: (left|right))? (.+) by (.+)$/);
+  if (bump) {
+    const width = parseNumber((bump[2] ?? '').split(/\s+/)), depth = parseNumber((bump[3] ?? '').split(/\s+/));
+    return width && depth && width > 0 && depth > 0 ? { kind: "bump", width, depth, side: bump[1] === "right" ? "right" : "left" } : null;
+  }
   if (/ (switch|flip|swap) (the )?end /.test(phrase)) return { kind: "switchEnd" };
   if (tokens.some((t) => t === "undo" || t === "back")) return { kind: "undo" };
   if (tokens.some((t) => t === "close" || t === "finish")) return { kind: "close" };
@@ -78,11 +99,30 @@ export function parseVoiceCommand(text: string, codes: readonly string[]): Voice
   if (di >= 0) {
     const feet = parseNumber(tokens.slice(di + 1));
     if (feet == null || feet <= 0) return null;
-    const [dx, dy] = DIRS[tokens[di]!]!;
+    const direction = DIRS[tokens[di] ?? ""];
+    if (!direction) return null;
+    const [dx, dy] = direction;
     return { kind: "move", dx, dy, feet };
   }
   const names = Object.keys(CODE_NAMES).sort((a, b) => b.length - a.length);
   const name = names.find((n) => phrase.includes(` ${n} `));
-  if (name && codes.includes(CODE_NAMES[name]!)) return { kind: "code", code: CODE_NAMES[name]! };
+  const code = name ? CODE_NAMES[name] : undefined;
+  if (code && codes.includes(code)) return { kind: "code", code };
   return null;
+}
+
+/** Split at command boundaries, not the "and" in "twelve and a half". */
+export function parseVoiceCommands(text: string, codes: readonly string[]): VoiceCommand[] | null {
+  const normalized = text.toLowerCase().replace(/(up|down)[\s-]+(right|left)/g, "$1$2").replace(/(north|south)[\s-]+(east|west)/g, "$1$2");
+  const boundary = /[,;]|\b(?:and then|then)\b|\band\b(?=\s+(?:up|down|left|right|north|south|east|west|undo|close|new|save|code|square|snap|shorten|change|bump|box)\b)|(?<=\S)\s+(?=(?:up|down|north|south|east|west)(?:right|left|east|west)?\s+(?:\d|one|two|three|four|five|six|seven|eight|nine|ten|twenty|thirty|forty|fifty))/g;
+  const phrases = normalized.split(boundary).map(p => p.trim()).filter(Boolean);
+  const commands: VoiceCommand[] = [];
+  for (const phrase of phrases) {
+    const command = parseVoiceCommand(phrase, codes);
+    if (!command) return null;
+    commands.push(command);
+  }
+  // Saving is always a separate utterance so it cannot race a draft update.
+  if (commands.length > 1 && commands.some(c => c.kind === "save")) return null;
+  return commands.length ? commands : null;
 }

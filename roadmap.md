@@ -1,4 +1,9 @@
 # Requested changes
+- [ ] Professional CAMA sketch dimensioning, subarea tints and export title block.
+- [ ] S25-first canvas and bottom controls with accessible area sheet.
+- [ ] Chained voice commands, corrections and live recognition feedback.
+- [ ] S Pen palette, snap feedback and diagonal measurements.
+- [ ] Verify sketch saving and mobile/desktop interactions.
 - [x] Replace road buckets with a connected driver-side two-pass sweep; 18 tests passed and a signed-in live 01100 neighborhood planned 9 stops over 1.2 miles, advanced to the next stop, and reopened its saved order. Phone/desktop layouts checked. County centerline coverage can prevent planning; legal turns, physical GPS and globally shortest tours are not verified.
 - [x] Set daily digest timing to 7 AM Eastern year-round; keep original files for three days and emailed copies through three-day link expiry. Eleven tests passed; signed-in settings and unauthorized-send rejection verified. Publish to activate the revised scheduled handler; no real email was sent during testing.
 - [x] Import neighborhood code and name, ignoring Tax Year and preserving leading zeros; verified a signed-in CSV upload and restored the original shared test list.

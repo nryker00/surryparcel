@@ -280,3 +280,38 @@
 
 /* Stop Chrome pull-to-refresh when swiping the parcel drawer down. */
 html, body { overscroll-behavior-y: none; }
+
+/* Architectural sketch roles shared by the live sheet and saved drawing. */
+:root {
+  --sketch-paper: oklch(0.995 0.002 100);
+  --sketch-ink: oklch(0.25 0.022 155);
+  --sketch-grid: oklch(0.91 0.012 140);
+  --sketch-living: oklch(0.94 0.026 90);
+  --sketch-garage: oklch(0.93 0.032 235);
+  --sketch-outdoor: oklch(0.93 0.038 145);
+  --sketch-unfinished: oklch(0.94 0.006 150);
+}
+.sketch-workspace { display: flex; flex-direction: column; height: min(900px, 94dvh); overflow: hidden; gap: 0; padding: 0; }
+.sketch-layout { display: grid; grid-template-columns: minmax(0, 1fr) 260px; flex: 1; min-height: 0; }
+.sketch-main { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
+.sketch-canvas { position: relative; flex: 1; min-height: 0; background: var(--sketch-paper); overflow: hidden; }
+.sketch-sidebar { overflow-y: auto; border-left: 1px solid var(--border); padding: 16px; }
+.sketch-dock { flex-shrink: 0; border-top: 1px solid var(--border); background: var(--card); padding: 8px 12px max(8px, env(safe-area-inset-bottom)); }
+.sketch-direction { display: grid; grid-template-columns: repeat(3, 44px); grid-template-rows: repeat(3, 40px); gap: 3px; }
+.sketch-direction button { width: 44px; height: 40px; padding: 0; }
+.sketch-toolbar button { min-height: 44px; }
+.sketch-voice-active { animation: sketch-listening 1.5s ease-in-out infinite; }
+@keyframes sketch-listening { 50% { opacity: .65; } }
+@media (prefers-reduced-motion: reduce) { .sketch-voice-active { animation: none; } }
+@media (max-width: 767px) {
+  .sketch-workspace { position: fixed; inset: 0; width: 100%; height: 100dvh; max-height: none; max-width: none; transform: none; translate: none !important; border-radius: 0; border: 0; padding-top: env(safe-area-inset-top); }
+  .sketch-layout { display: flex; flex-direction: column; }
+  .sketch-main { flex: 1; }
+  .sketch-sidebar { display: none; }
+  .sketch-sidebar.is-open { display: block; position: absolute; inset: auto 0 0; max-height: 70dvh; border-top: 1px solid var(--border); border-left: 0; background: var(--card); z-index: 20; padding-bottom: max(16px, env(safe-area-inset-bottom)); box-shadow: var(--shadow-panel); }
+}
+@media (max-height: 500px) and (max-width: 767px) {
+  .sketch-dock { padding: 4px 8px; }
+  .sketch-direction { grid-template-rows: repeat(3, 28px); }
+  .sketch-direction button { height: 28px; min-height: 28px; }
+}
