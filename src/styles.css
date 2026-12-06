@@ -315,3 +315,5 @@ html, body { overscroll-behavior-y: none; }
   .sketch-direction { grid-template-rows: repeat(3, 28px); }
   .sketch-direction button { height: 28px; min-height: 28px; }
 }
+
+.sketch-workspace { animation: none !important; letter-spacing: 0; }

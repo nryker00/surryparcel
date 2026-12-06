@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseVoiceCommand } from "./voice-sketch";
+import { parseVoiceCommand, parseVoiceCommands } from "./voice-sketch";
 
 const codes = ["BAS", "FOP", "WDD"];
 
@@ -53,4 +53,12 @@ describe("expanded voice commands", () => {
     expect(parseVoiceCommand("switch end", all)).toEqual({ kind: "switchEnd" });
     expect(parseVoiceCommand("save sketch", all)).toEqual({ kind: "save" });
   });
+});
+
+it("separates walls without punctuation", () => {
+  expect(parseVoiceCommands("right 24 up 16 left 10", codes)).toEqual([
+    { kind: "move", dx: 1, dy: 0, feet: 24 },
+    { kind: "move", dx: 0, dy: -1, feet: 16 },
+    { kind: "move", dx: -1, dy: 0, feet: 10 },
+  ]);
 });

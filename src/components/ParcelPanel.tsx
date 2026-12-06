@@ -78,7 +78,7 @@ export function ParcelPanel({
         <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-6">
           <TabsContent value="info"><InfoTab parcel={parcel} /></TabsContent>
           <TabsContent value="notes"><NotesTab parcel={parcel} notes={parcelNotes} /></TabsContent>
-          <TabsContent value="photos"><PhotosTab parcelId={p.Parcel} /></TabsContent>
+          <TabsContent value="photos"><PhotosTab parcelId={p.Parcel} address={addr || ""} /></TabsContent>
         </div>
       </Tabs>
     </div>
@@ -380,7 +380,7 @@ function NotesTab({ parcel, notes }: { parcel: ParcelFeature; notes: ParcelNote[
   );
 }
 
-function PhotosTab({ parcelId }: { parcelId: string }) {
+function PhotosTab({ parcelId, address }: { parcelId: string; address: string }) {
   const qc = useQueryClient();
   const input = useRef<HTMLInputElement>(null);
   const camera = useRef<HTMLInputElement>(null);
@@ -389,7 +389,7 @@ function PhotosTab({ parcelId }: { parcelId: string }) {
   const [viewing, setViewing] = useState<string | null>(null);
 
   const [sketching, setSketching] = useState(false);
-  const upload = async (files: FileList | File[] | null) => {
+  const upload = async (files: FileList | File[] | null, throwOnError = false) => {
     if (!files?.length) return;
     setUploading(true);
     const list = Array.from(files);
@@ -401,6 +401,7 @@ function PhotosTab({ parcelId }: { parcelId: string }) {
       toast.success("Photos saved on this device — uploading in the background");
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Couldn't save on this device");
+      if (throwOnError) throw e;
     } finally {
       setUploading(false);
       if (input.current) input.current.value = "";
@@ -456,7 +457,7 @@ function PhotosTab({ parcelId }: { parcelId: string }) {
           <PencilRuler className="h-4 w-4" /> Draw area sketch
         </Button>
       </div>
-      {sketching && <SketchDialog open={sketching} onOpenChange={setSketching} parcelId={parcelId} onSave={(f) => upload([f])} />}
+      {sketching && <SketchDialog open={sketching} onOpenChange={setSketching} parcelId={parcelId} address={address} onSave={(f) => upload([f], true)} />}
       {isLoading && <p className="text-sm text-muted-foreground">Loading photos…</p>}
       {!isLoading && photos.length === 0 && <p className="text-sm text-muted-foreground">No photos yet.</p>}
       {photos.length > 1 && (

@@ -114,7 +114,7 @@ export function parseVoiceCommand(text: string, codes: readonly string[]): Voice
 /** Split at command boundaries, not the "and" in "twelve and a half". */
 export function parseVoiceCommands(text: string, codes: readonly string[]): VoiceCommand[] | null {
   const normalized = text.toLowerCase().replace(/(up|down)[\s-]+(right|left)/g, "$1$2").replace(/(north|south)[\s-]+(east|west)/g, "$1$2");
-  const boundary = /[,;]|\b(?:and then|then)\b|\band\b(?=\s+(?:up|down|left|right|north|south|east|west|undo|close|new|save|code|square|snap|shorten|change|bump|box)\b)|(?<=\S)\s+(?=(?:up|down|north|south|east|west)(?:right|left|east|west)?\s+(?:\d|one|two|three|four|five|six|seven|eight|nine|ten|twenty|thirty|forty|fifty))/g;
+  const boundary = /(?<=[0-9])\s+(?=(?:left|right)\s)|[,;]|\b(?:and then|then)\b|\band\b(?=\s+(?:up|down|left|right|north|south|east|west|undo|close|new|save|code|square|snap|shorten|change|bump|box)\b)|(?<=\S)\s+(?=(?:up|down|north|south|east|west)(?:right|left|east|west)?\s+(?:\d|one|two|three|four|five|six|seven|eight|nine|ten|twenty|thirty|forty|fifty))/g;
   const phrases = normalized.split(boundary).map(p => p.trim()).filter(Boolean);
   const commands: VoiceCommand[] = [];
   for (const phrase of phrases) {

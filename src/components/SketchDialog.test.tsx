@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { SketchDialog } from "./SketchDialog";
 
@@ -60,8 +60,8 @@ it("keeps a pending wall when entering and leaving the full-window fallback", as
   fireEvent.click(screen.getByRole("button", { name: /^Right$/ }));
   const svg = screen.getByLabelText("Sketch drawing area");
   const before = svg.querySelector("path[stroke-dasharray]")?.getAttribute("d");
-  fireEvent.click(screen.getByRole("button", { name: "Full screen sketch" }));
-  fireEvent.click(screen.getByRole("button", { name: "Exit full screen sketch" }));
+  await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Full screen sketch" })); });
+  await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Exit full screen sketch" })); });
   expect(svg.querySelector("path[stroke-dasharray]")?.getAttribute("d")).toBe(before);
   expect(screen.getByRole("button", { name: "OK — place line" })).toBeEnabled();
 });
@@ -74,4 +74,40 @@ it("pen tap commits once and ignores a second pointer while held", () => {
   fireEvent.pointerUp(svg, { pointerType: "pen", pointerId: 3 });
   expect(svg.textContent).toContain("25'");
   expect(svg.textContent).not.toContain("80'");
+});
+it("executes final voice batches once while interim words leave the drawing unchanged", () => {
+  let rec: { onresult?: (event: unknown) => void } | undefined;
+  class Recognition {
+    onresult?: (event: unknown) => void;
+    start() { rec = this; }
+    stop() {}
+  }
+  vi.stubGlobal("SpeechRecognition", Recognition);
+  openSketch();
+  fireEvent.click(screen.getByRole("button", { name: "Voice", exact: true }));
+  const emit = (text: string, final: boolean, resultIndex = 0, previous?: string) => {
+    const result = Object.assign([{ transcript: text }], { isFinal: final });
+    const results = previous ? [Object.assign([{ transcript: previous }], { isFinal: true }), result] : [result];
+    act(() => rec?.onresult?.({ resultIndex, results }));
+  };
+  const svg = screen.getByLabelText("Sketch drawing area");
+  emit("right 24", false);
+  expect(svg.textContent).not.toContain("24'");
+  emit("right 24, up 16, left 24, close", true);
+  expect(svg.textContent).toContain("BAS 384sf");
+  // An unchanged earlier final result is ignored on a subsequent result event.
+  emit("new area garage", true, 1, "right 24, up 16, left 24, close");
+  expect(screen.getByRole("dialog").textContent).toContain("Finished garage");
+  expect(screen.getByLabelText("Save to parcel")).toBeEnabled();
+});
+
+it("retains snapped angle and whole-foot precision after toggling the palette", () => {
+  openSketch();
+  fireEvent.click(screen.getByRole("button", { name: "S Pen", exact: true }));
+  const svg = screen.getByLabelText("Sketch drawing area");
+  fireEvent.pointerMove(svg, { pointerType: "pen", buttons: 0, clientX: 20.3, clientY: .8 });
+  expect(svg.textContent).toContain("20' · 0°");
+  fireEvent.click(screen.getByRole("button", { name: "Angle snapping", exact: true }));
+  fireEvent.pointerMove(svg, { pointerType: "pen", buttons: 0, clientX: 20.3, clientY: .8 });
+  expect(svg.textContent).toContain("20.3' · 357.7°");
 });
