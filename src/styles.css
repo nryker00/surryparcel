@@ -317,3 +317,5 @@ html, body { overscroll-behavior-y: none; }
 }
 
 .sketch-workspace { animation: none !important; letter-spacing: 0; }
+
+.sketch-canvas > svg { position: absolute; inset: 0; }

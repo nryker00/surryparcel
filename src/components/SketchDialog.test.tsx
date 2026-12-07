@@ -8,6 +8,8 @@ beforeEach(() => {
     pointerType: string;
     constructor(type: string, init: PointerEventInit = {}) {
       super(type, init);
+      Object.defineProperty(this, "clientX", { value: init.clientX ?? 0 });
+      Object.defineProperty(this, "clientY", { value: init.clientY ?? 0 });
       this.pointerId = init.pointerId ?? 1;
       this.pointerType = init.pointerType ?? "mouse";
     }
@@ -84,7 +86,7 @@ it("executes final voice batches once while interim words leave the drawing unch
   }
   vi.stubGlobal("SpeechRecognition", Recognition);
   openSketch();
-  fireEvent.click(screen.getByRole("button", { name: "Voice", exact: true }));
+  fireEvent.click(screen.getByRole("button", { name: /^Voice$/ }));
   const emit = (text: string, final: boolean, resultIndex = 0, previous?: string) => {
     const result = Object.assign([{ transcript: text }], { isFinal: final });
     const results = previous ? [Object.assign([{ transcript: previous }], { isFinal: true }), result] : [result];
@@ -103,11 +105,13 @@ it("executes final voice batches once while interim words leave the drawing unch
 
 it("retains snapped angle and whole-foot precision after toggling the palette", () => {
   openSketch();
-  fireEvent.click(screen.getByRole("button", { name: "S Pen", exact: true }));
+  fireEvent.click(screen.getByRole("button", { name: /^S Pen$/ }));
   const svg = screen.getByLabelText("Sketch drawing area");
   fireEvent.pointerMove(svg, { pointerType: "pen", buttons: 0, clientX: 20.3, clientY: .8 });
   expect(svg.textContent).toContain("20' · 0°");
-  fireEvent.click(screen.getByRole("button", { name: "Angle snapping", exact: true }));
-  fireEvent.pointerMove(svg, { pointerType: "pen", buttons: 0, clientX: 20.3, clientY: .8 });
-  expect(svg.textContent).toContain("20.3' · 357.7°");
+  fireEvent.click(screen.getByRole("button", { name: /^Angle snapping$/ }));
+  expect(screen.getByRole("button", { name: /^Angle snapping$/ })).toHaveAttribute("aria-pressed", "false");
+  const currentSvg = screen.getByLabelText("Sketch drawing area");
+  fireEvent.pointerMove(currentSvg, { pointerType: "pen", buttons: 0, clientX: 20.3, clientY: .8 });
+  expect(currentSvg.textContent).toContain("20.3' · 357.7°");
 });

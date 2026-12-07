@@ -379,7 +379,7 @@ export function SketchDialog({
     g.font = "18px Archivo"; g.fillStyle = color("--sketch-ink"); g.fillText(new Date().toLocaleString("en-US"), 40, 80);
     if (address) g.fillText(address, 40, 108, W - 200);
     if (north !== "unset") {
-      g.save(); g.translate(W - 70, 65); g.rotate(Number(north) * Math.PI / 180);
+      g.save(); g.strokeStyle = color("--sketch-ink"); g.lineWidth = 2; g.translate(W - 70, 65); g.rotate(Number(north) * Math.PI / 180);
       g.beginPath(); g.moveTo(0, 20); g.lineTo(0, -20); g.moveTo(-7, -10); g.lineTo(0, -20); g.lineTo(7, -10); g.stroke();
       g.font = "bold 18px Archivo"; g.textAlign = "center"; g.fillText("N", 0, -28); g.restore();
     } else { g.font = "14px Archivo"; g.fillText("Orientation not set", W - 180, 80); }
@@ -654,7 +654,7 @@ export function SketchDialog({
                 const r = ring(s); const closed = isClosed(s);
                 const d = r.map((p, j) => `${j ? "L" : "M"}${p.x} ${p.y}`).join(" ") + (closed ? "Z" : "");
                 return (
-                  <g key={i} onClick={() => { if (panMovedRef.current) return; setActive(i); }} className="cursor-pointer">
+                  <g key={i} onClick={() => { if (panMovedRef.current || i === active) return; setActive(i); clearPend(); setMeasurePoints([]); }} className="cursor-pointer">
                     <path d={d} fill={closed ? `var(${sketchFill(s.code, isLiving(s.code))})` : "none"}
                       stroke={i === active ? "var(--primary)" : "var(--sketch-ink)"} strokeWidth={fs * (isLiving(s.code) ? .16 : .09) * (sunlight ? 1.5 : 1)} />
                     {mergedSegs(r, closed).map((m, j) => {
@@ -691,7 +691,7 @@ export function SketchDialog({
               {measureMode && sections.flatMap((s, i) => s.pts.filter(p => !p.c).map((p, j) => <circle key={`corner-${i}-${j}`} cx={p.x} cy={p.y} r={fs * .22} fill="var(--sketch-paper)" stroke="var(--primary)" strokeWidth={fs * .08} />))}
               {measurePoints.length === 2 && (() => {
                 const a = measurePoints[0], b = measurePoints[1]; if (!a || !b) return null;
-                return <g className="pointer-events-none"><line x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke="var(--gps)" strokeWidth={fs * .09} strokeDasharray={`${fs * .3} ${fs * .2}`} /><text x={(a.x + b.x) / 2} y={(a.y + b.y) / 2 - fs * .5} fontSize={fs} textAnchor="middle" fill="var(--sketch-ink)" stroke="var(--sketch-paper)" strokeWidth={fs * .18} paintOrder="stroke" className="font-mono">{fmt(Math.hypot(b.x - a.x, b.y - a.y))}' diagonal</text></g>;
+                return <g className="pointer-events-none"><line x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke="var(--gps)" strokeWidth={fs * .09} strokeDasharray={`${fs * .3} ${fs * .2}`} /><text x={(a.x + b.x) / 2} y={(a.y + b.y) / 2 - fs * 2} fontSize={fs} textAnchor="middle" fill="var(--sketch-ink)" stroke="var(--sketch-paper)" strokeWidth={fs * .18} paintOrder="stroke" className="font-mono">{fmt(Math.hypot(b.x - a.x, b.y - a.y))}' diagonal</text></g>;
               })()}
               {penMode && hasPend && !measureMode && <g className="pointer-events-none" fill="none" stroke="var(--primary)" strokeWidth={fs * .04}>
                 <circle cx={pendEnd.x} cy={pendEnd.y} r={fs * .65} />
@@ -717,14 +717,15 @@ export function SketchDialog({
               <Button size="icon" variant="outline" className="h-10 w-10" aria-label="Zoom out" title="Zoom out" onClick={() => zoomBy(1 / 1.5)} disabled={zoom <= 1}><ZoomOut /></Button>
               <Button size="icon" variant="outline" className="h-10 w-10" aria-label="Fit sketch" title="Fit sketch" onClick={() => setView(null)}><Maximize2 /></Button>
             </div>
-            {penMode && <div className="absolute z-10 flex max-w-[calc(100%-24px)] flex-col rounded-md border bg-card shadow-panel" style={{ left: palette.x, top: palette.y === null ? undefined : `min(${palette.y}px, calc(100% - 76px))`, bottom: palette.y === null ? 12 : undefined }}>
+            {penMode && <div className="absolute z-10 flex max-w-[calc(100%-24px)] flex-col rounded-md border bg-card shadow-panel" style={{ left: palette.x, top: palette.y === null ? undefined : `min(${palette.y}px, calc(100% - 80px))`, bottom: palette.y === null ? 12 : undefined }}>
               <Button size="sm" variant="ghost" className="h-6 cursor-move touch-none" aria-label="Move pen palette" title="Move pen palette"
                 onPointerDown={e => { e.currentTarget.setPointerCapture(e.pointerId); paletteDrag.current = { x: e.clientX, y: e.clientY, px: palette.x, py: e.currentTarget.parentElement ? e.currentTarget.parentElement.offsetTop : 12, id: e.pointerId }; }}
-                onPointerMove={e => { const drag = paletteDrag.current; const canvas = svgRef.current?.parentElement; if (!drag || drag.id !== e.pointerId || !canvas) return; setPalette({ x: clamp(drag.px + e.clientX - drag.x, 4, Math.max(4, canvas.clientWidth - 194)), y: clamp(drag.py + e.clientY - drag.y, 4, Math.max(4, canvas.clientHeight - 74)) }); }}
+                onPointerMove={e => { const drag = paletteDrag.current; const canvas = svgRef.current?.parentElement; if (!drag || drag.id !== e.pointerId || !canvas) return; setPalette({ x: clamp(drag.px + e.clientX - drag.x, 4, Math.max(4, canvas.clientWidth - 272)), y: clamp(drag.py + e.clientY - drag.y, 4, Math.max(4, canvas.clientHeight - 80)) }); }}
                 onPointerUp={() => { paletteDrag.current = null; }} onPointerCancel={() => { paletteDrag.current = null; }}><GripHorizontal /></Button>
-              <div className="flex p-1">
+              <div className="flex p-1 [&_button]:h-11 [&_button]:w-11">
                 <Button size="icon" variant="ghost" aria-label="Pen undo" title="Undo" onClick={undo}><Undo2 /></Button>
                 <Button size="icon" variant={snapEnabled ? "secondary" : "ghost"} aria-label="Angle snapping" title="Angle snapping" aria-pressed={snapEnabled} onClick={() => { setSnapEnabled(!snapEnabled); clearPend(); snapAngle.current = null; }}><Crosshair /></Button>
+                <Button size="icon" variant="ghost" aria-label="Pen place line" title="Place preview line" onClick={() => ok()} disabled={!hasPend || isClosed(cur)}><Check /></Button>
                 <Button size="icon" variant="ghost" aria-label="Pen close shape" title="Close shape" onClick={close} disabled={cur.pts.length < 3 || isClosed(cur) || hasPend}><CornerDownLeft /></Button>
                 <Button size="icon" variant={measureMode ? "secondary" : "ghost"} aria-label="Diagonal measure" title="Measure between corners" aria-pressed={measureMode} onClick={() => { setMeasureMode(!measureMode); setMeasurePoints([]); clearPend(); }}><Ruler /></Button>
                 <Button size="icon" variant="ghost" aria-label="Pen switch end" title="Switch open end" onClick={flipEnd} disabled={isClosed(cur)}><RotateCcw /></Button>
@@ -765,7 +766,7 @@ export function SketchDialog({
               <p className="text-xs font-medium text-muted-foreground">Subareas</p>
               {sections.map((s, i) => (
                 <div key={i} className={cn("flex items-center gap-2 rounded border px-2 py-1 text-sm", i === active && "border-primary bg-primary/5")}>
-                  <Button variant="ghost" className="h-auto min-w-0 flex-1 justify-start px-0 text-left" onClick={() => { setActive(i); setMoveMode(false); }}>
+                  <Button variant="ghost" className="h-auto min-w-0 flex-1 justify-start px-0 text-left" onClick={() => { setActive(i); setMoveMode(false); clearPend(); setMeasurePoints([]); }}>
                     <span className="font-mono font-semibold">{s.code}</span>{" "}
                     <span className="text-muted-foreground">{isManual(s) ? `${fmt((s.manual ?? 0))} sf (unsketched)` : isClosed(s) ? `${fmt(area(ring(s)))} sf` : "open"}</span>
                   </Button>
