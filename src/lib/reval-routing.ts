@@ -4,9 +4,26 @@ import { distanceFt, type SweepParcel } from "./reval";
 
 type Point = { lat: number; lng: number };
 export type RoadFeature = { geometry: { type: "LineString" | "MultiLineString"; coordinates: number[][] | number[][][] }; properties: { STREET?: string; ONEWAY?: string | null } };
-export type ConnectedRoute = { routePins: string[]; routePath: [number, number][]; routeMiles: number; routeMode: "driver-side"; routeUncertainPins: string[] };
+export type ConnectedRoute = { routePins: string[]; routePath: [number, number][]; routeMiles: number; routeMode: "driver-side"; routeUncertainPins: string[]; routeInferredPins: string[] };
+type RoadSegment = { a: Point; b: Point; road: string; roadBase: string; points: { t: number; id: string; point: Point }[] };
 const key = (p: Point) => `${p.lat.toFixed(5)},${p.lng.toFixed(5)}`;
-const roadKey = (s: string) => s.toUpperCase().replace(/\b(ROAD|STREET|DRIVE|LANE|AVENUE|COURT|CIRCLE|TRAIL|HIGHWAY)\b/g, (v) => ({ ROAD: "RD", STREET: "ST", DRIVE: "DR", LANE: "LN", AVENUE: "AVE", COURT: "CT", CIRCLE: "CIR", TRAIL: "TRL", HIGHWAY: "HWY" })[v] ?? v).replace(/[^A-Z0-9]/g, "");
+// Surry's tax roll and centerline service use different suffix abbreviations.
+const ROAD_ALIASES: Record<string, string> = {
+  ROAD: "RD", RD: "RD", STREET: "ST", ST: "ST", DRIVE: "DR", DR: "DR", LANE: "LN", LN: "LN",
+  AVENUE: "AVE", AV: "AVE", AVE: "AVE", COURT: "CT", CT: "CT", CIRCLE: "CIR", CR: "CIR", CIR: "CIR",
+  TRAIL: "TRL", TR: "TRL", TRL: "TRL", HIGHWAY: "HWY", HWY: "HWY", WAY: "WAY", WY: "WAY",
+  PARKWAY: "PKWY", PK: "PKWY", PKWY: "PKWY", TERRACE: "TER", TER: "TER", BOULEVARD: "BLVD", BLVD: "BLVD",
+  PLACE: "PL", PL: "PL", EXTENSION: "EXT", EXT: "EXT", CROSSING: "XING", XING: "XING",
+  POINT: "PT", PT: "PT", FREEWAY: "FWY", FWY: "FWY", TURNPIKE: "TPKE", TPKE: "TPKE",
+};
+const ROAD_SUFFIXES = new Set(Object.values(ROAD_ALIASES));
+const roadWords = (s: string) => s.toUpperCase().split(/[^A-Z0-9]+/).filter(Boolean).map((word) => ROAD_ALIASES[word] ?? word);
+const roadKey = (s: string) => roadWords(s).join("");
+const roadBase = (s: string) => {
+  const words = roadWords(s);
+  if (words.length > 1 && ROAD_SUFFIXES.has(words.at(-1) ?? "")) words.pop();
+  return words.join("");
+};
 
 /** A pruned shortest-path tree, swept left-first in both directions.
  * Parcel geometry determines the inspection pass, not address parity.
@@ -17,7 +34,7 @@ export function connectedRoute(parcels: SweepParcel[], features: RoadFeature[], 
   if (!stops.length) throw new Error("Include at least one property before planning.");
   if (stops.some((p) => p.lat == null || p.lng == null)) throw new Error("Some properties have no map location; exclude them before planning.");
   const graph = createGraph<Point, number>();
-  const segments: { a: Point; b: Point; road: string; points: { t: number; id: string; point: Point }[] }[] = [];
+  const segments: RoadSegment[] = [];
   for (const f of features) {
     const lines = f.geometry.type === "LineString" ? [f.geometry.coordinates as number[][]] : f.geometry.coordinates as number[][][];
     for (const line of lines) for (let i = 1; i < line.length; i++) {
@@ -25,7 +42,7 @@ export function connectedRoute(parcels: SweepParcel[], features: RoadFeature[], 
       if (!prev || !cur) continue;
       const a = { lat: prev[1] ?? 0, lng: prev[0] ?? 0 }, b = { lat: cur[1] ?? 0, lng: cur[0] ?? 0 };
       if (key(a) === key(b)) continue;
-      segments.push({ a, b, road: roadKey(f.properties.STREET ?? ""), points: [{ t: 0, id: key(a), point: a }, { t: 1, id: key(b), point: b }] });
+      segments.push({ a, b, road: roadKey(f.properties.STREET ?? ""), roadBase: roadBase(f.properties.STREET ?? ""), points: [{ t: 0, id: key(a), point: a }, { t: 1, id: key(b), point: b }] });
     }
   }
   if (!segments.length) throw new Error("County road connections are unavailable. Your sweep has been kept; try planning again later.");
@@ -48,23 +65,42 @@ export function connectedRoute(parcels: SweepParcel[], features: RoadFeature[], 
   }
   const stopNodes = new Map<string, string>();
   const placement = new Map<string, { a: Point; b: Point; side: number }>();
-  const routeUncertainPins: string[] = [];
-  for (const p of stops) {
-    if (p.lat == null || p.lng == null) continue;
-    const matches = segments.filter((s) => s.road === roadKey(p.street));
-    if (!matches.length) throw new Error(`No county centerline found for ${p.street}. Your existing stop order has been kept.`);
-    let best: { segment: typeof segments[number]; t: number; point: Point; distance: number } | undefined;
-    for (const segment of matches) {
-      const hit = project({ lat: p.lat, lng: p.lng }, segment.a, segment.b);
+  const routeUncertainPins: string[] = [], routeInferredPins: string[] = [];
+  const nearestRoad = (p: Point, candidates: RoadSegment[]) => {
+    let best: { segment: RoadSegment; t: number; point: Point; distance: number } | undefined;
+    for (const segment of candidates) {
+      const hit = project(p, segment.a, segment.b);
       if (!best || hit.distance < best.distance) best = { segment, ...hit };
     }
-    if (!best || best.distance > 2500) throw new Error(`Couldn't place ${p.address ?? p.pin} on its road. Exclude it or check its address.`);
+    return best;
+  };
+  for (const p of stops) {
+    if (p.lat == null || p.lng == null) continue;
+    const position = { lat: p.lat, lng: p.lng };
+    let matches = segments.filter((s) => s.road === roadKey(p.street));
+    let inferred = false;
+    // A missing or unrecognized suffix may still have one unambiguous road base.
+    if (!matches.length) {
+      const base = roadBase(p.street);
+      matches = base ? segments.filter((s) => s.roadBase === base) : [];
+      inferred = matches.length > 0;
+    }
+    let best = nearestRoad(position, matches);
+    // Private drives and tax-road spelling differences use the physical network only
+    // when the parcel is genuinely near it; never make an unbounded nearest-road guess.
+    if (!best || best.distance > 2500) {
+      const nearby = nearestRoad(position, segments);
+      if (nearby && nearby.distance <= 500) { best = nearby; inferred = true; }
+    }
+    if (!best) throw new Error(`No county centerline found for ${p.street} within 500 ft. Check the road name or exclude the property; your existing stop order has been kept.`);
+    if (best.distance > 2500) throw new Error(`Couldn't place ${p.address ?? p.pin} on its road. Exclude it or check its address.`);
     const id = key(best.point);
     best.segment.points.push({ t: best.t, id, point: best.point });
     stopNodes.set(p.pin, id);
     const side = (best.segment.b.lng - best.segment.a.lng) * (p.lat - best.point.lat) - (best.segment.b.lat - best.segment.a.lat) * (p.lng - best.point.lng);
     placement.set(p.pin, { a: best.segment.a, b: best.segment.b, side });
     if (best.distance < 6) routeUncertainPins.push(p.pin);
+    if (inferred) routeInferredPins.push(p.pin);
   }
   for (const s of segments) {
     s.points.sort((a, b) => a.t - b.t);
@@ -169,5 +205,5 @@ export function connectedRoute(parcels: SweepParcel[], features: RoadFeature[], 
   if (inspected.size !== stops.length) throw new Error("Some properties' road side could not be determined. Check their addresses or exclude them before planning.");
   const routePath: [number, number][] = nodePath.map((id) => { const p = point(id); return [p.lat, p.lng]; });
   const feet = routePath.reduce((sum, p, i) => { const prev = routePath[i - 1]; return sum + (prev ? distanceFt({ lat: prev[0], lng: prev[1] }, { lat: p[0], lng: p[1] }) : 0); }, 0);
-  return { routePins, routePath, routeMiles: feet / 5280, routeMode: "driver-side", routeUncertainPins };
+  return { routePins, routePath, routeMiles: feet / 5280, routeMode: "driver-side", routeUncertainPins, routeInferredPins };
 }

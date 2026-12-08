@@ -57,3 +57,33 @@ it("omits excluded parcels from the vehicle sweep", () => {
   expect(route.routePins).not.toContain("m4");
   expect(route.routePins).toHaveLength(stops.length - 1);
 });
+it.each([
+  ["HUNDRED ACRE WOOD TR", "HUNDRED ACRE WOOD TRL"],
+  ["LAUREL BLUFF TR", "LAUREL BLUFF TRL"],
+  ["SILVER SMITH TR", "SILVER SMITH TRL"],
+  ["WYOMING WY", "WYOMING WAY"],
+  ["OAK AV", "OAK AVE"],
+  ["PINE PK", "PINE PKWY"],
+  ["CEDAR CR", "CEDAR CIR"],
+])("matches tax-road %s to county centerline %s", (taxRoad, countyRoad) => {
+  const centerline: RoadFeature = { properties: { STREET: countyRoad }, geometry: { type: "LineString", coordinates: [[-80, 36], [-79.999, 36]] } };
+  const route = connectedRoute([p("alias", 1, taxRoad, -79.9995, 36.0001)], [centerline]);
+  expect(route.routePins).toEqual(["alias"]);
+  expect(route.routeInferredPins).toEqual([]);
+});
+it("falls back to the road base when only the suffix is missing", () => {
+  const centerline: RoadFeature = { properties: { STREET: "HUNDRED ACRE WOOD TRL" }, geometry: { type: "LineString", coordinates: [[-80, 36], [-79.999, 36]] } };
+  const route = connectedRoute([p("base", 1, "HUNDRED ACRE WOOD", -79.9995, 36.0001)], [centerline]);
+  expect(route.routePins).toEqual(["base"]);
+  expect(route.routeInferredPins).toEqual(["base"]);
+});
+it("uses a centerline within 500 feet for a private or differently named side road", () => {
+  const centerline: RoadFeature = { properties: { STREET: "LAUREL BLUFF TRL" }, geometry: { type: "LineString", coordinates: [[-80, 36], [-79.999, 36]] } };
+  const route = connectedRoute([p("nearby", 1, "PRIVATE ACCESS", -79.9995, 36.0001)], [centerline]);
+  expect(route.routePins).toEqual(["nearby"]);
+  expect(route.routeInferredPins).toEqual(["nearby"]);
+});
+it("refuses an unmatched road beyond the 500-foot physical fallback", () => {
+  const centerline: RoadFeature = { properties: { STREET: "LAUREL BLUFF TRL" }, geometry: { type: "LineString", coordinates: [[-80, 36], [-79.999, 36]] } };
+  expect(() => connectedRoute([p("far", 1, "PRIVATE ACCESS", -79.9995, 36.002)], [centerline])).toThrow(/within 500 ft/);
+});

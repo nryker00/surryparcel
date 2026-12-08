@@ -1,4 +1,7 @@
 # Requested changes
+- [x] Normalize Surry County road suffixes and add base-name matching for Reval centerlines.
+- [x] Add a conservative nearby-centerline fallback and flag inferred road matches for verification.
+- [x] Test the routing rules and neighborhood 01100 against live county data; 23 tests passed, all four previously failing side roads planned, and a signed-in 01100 sweep opened with 9 stops over 1.2 miles.
 - [x] Professional CAMA sketch dimensioning, subarea tints and export title block.
 - [x] S25-first canvas and bottom controls with accessible area sheet.
 - [x] Chained voice commands, corrections and live recognition feedback.

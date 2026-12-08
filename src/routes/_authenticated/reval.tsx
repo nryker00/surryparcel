@@ -218,7 +218,7 @@ function SweepView({ sweep, onChange, onBack }: { sweep: Sweep; onChange: (s: Sw
   const { pos, heading } = useGps();
 
   const patch = (pin: string, ch: Partial<SweepParcel>) =>
-    onChange({ ...sweep, ...(ch.included !== undefined ? { routePins: undefined, routePath: undefined, routeMiles: undefined, routeMode: undefined, routeUncertainPins: undefined } : {}), parcels: sweep.parcels.map((p) => (p.pin === pin ? { ...p, ...ch } : p)) });
+    onChange({ ...sweep, ...(ch.included !== undefined ? { routePins: undefined, routePath: undefined, routeMiles: undefined, routeMode: undefined, routeUncertainPins: undefined, routeInferredPins: undefined } : {}), parcels: sweep.parcels.map((p) => (p.pin === pin ? { ...p, ...ch } : p)) });
 
   const planRoute = async () => {
     setLoading(true);
@@ -239,7 +239,7 @@ function SweepView({ sweep, onChange, onBack }: { sweep: Sweep; onChange: (s: Sw
       const added: SweepParcel[] = feats.filter((f) => hasBuilding(f.properties) && !known.has(f.properties.Parcel)).map(toSweepParcel);
       if (!added.length) { toast.error(feats.length ? "Those parcels are already in this sweep." : "No parcels found on that road."); return; }
       const roads = [...sweep.roads, ...new Set(added.map((p) => p.street))].filter((r, i, a) => a.indexOf(r) === i);
-      onChange({ ...sweep, roads, parcels: [...sweep.parcels, ...added], routePins: undefined, routePath: undefined, routeMiles: undefined, routeMode: undefined, routeUncertainPins: undefined });
+      onChange({ ...sweep, roads, parcels: [...sweep.parcels, ...added], routePins: undefined, routePath: undefined, routeMiles: undefined, routeMode: undefined, routeUncertainPins: undefined, routeInferredPins: undefined });
       toast.success(`Added ${added.length} parcels. Uncheck any outside the neighborhood.`);
       setRoad("");
     } catch (e) {
@@ -274,6 +274,7 @@ function SweepView({ sweep, onChange, onBack }: { sweep: Sweep; onChange: (s: Sw
 
       {sweep.routePins && <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground"><RouteIcon className="h-4 w-4" /> {sweep.routeMode === "driver-side" ? "Driver-side sweep" : "Previous walking route — replan in Roads"} · {sweep.routeMiles?.toFixed(1)} mi <span>· Verify legal turns and turnarounds. Not turn-by-turn navigation.</span></div>}
       {!!sweep.routeUncertainPins?.length && <p className="text-xs text-destructive">Road side uncertain for {sweep.routeUncertainPins.length} properties; verify their position before inspection.</p>}
+      {!!sweep.routeInferredPins?.length && <p className="text-xs text-destructive">County road match inferred for {sweep.routeInferredPins.length} properties; verify their route before driving.</p>}
       {mode === "setup" ? (
         <div className="space-y-3">
           <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); void addRoad(); }}>
@@ -291,7 +292,7 @@ function SweepView({ sweep, onChange, onBack }: { sweep: Sweep; onChange: (s: Sw
               <section key={r} className="rounded-lg border bg-card">
                 <header className="flex items-center justify-between border-b px-3 py-2">
                   <div className="font-semibold"><span className="mr-2 font-mono text-xs text-muted-foreground">{ri + 1}.</span>{r}</div>
-                  <Button variant="ghost" size="sm" onClick={() => onChange({ ...sweep, roads: sweep.roads.filter((x) => x !== r), parcels: sweep.parcels.filter((p) => p.street !== r), routePins: undefined, routePath: undefined, routeMiles: undefined, routeMode: undefined, routeUncertainPins: undefined })}>
+                  <Button variant="ghost" size="sm" onClick={() => onChange({ ...sweep, roads: sweep.roads.filter((x) => x !== r), parcels: sweep.parcels.filter((p) => p.street !== r), routePins: undefined, routePath: undefined, routeMiles: undefined, routeMode: undefined, routeUncertainPins: undefined, routeInferredPins: undefined })}>
                     <Trash2 className="h-4 w-4" />
                   </Button>
                 </header>
@@ -315,6 +316,7 @@ function SweepView({ sweep, onChange, onBack }: { sweep: Sweep; onChange: (s: Sw
           position={`${order.indexOf(cur) + 1} of ${order.length}`}
           next={next && next.pin !== cur.pin ? next : null}
           sideUncertain={sweep.routeUncertainPins?.includes(cur.pin) ?? false}
+          roadInferred={sweep.routeInferredPins?.includes(cur.pin) ?? false}
           pos={pos}
           heading={heading}
           onPrev={() => setIdx((i) => Math.max(0, i - 1))}
@@ -335,8 +337,8 @@ function SweepView({ sweep, onChange, onBack }: { sweep: Sweep; onChange: (s: Sw
   );
 }
 
-function WalkCard({ parcel, position, next, sideUncertain, pos, heading, onPrev, onNext, onSave }: {
-  sideUncertain: boolean; parcel: SweepParcel; position: string; next: SweepParcel | null; pos: { lat: number; lng: number } | null; heading: number | null;
+function WalkCard({ parcel, position, next, sideUncertain, roadInferred, pos, heading, onPrev, onNext, onSave }: {
+  sideUncertain: boolean; roadInferred: boolean; parcel: SweepParcel; position: string; next: SweepParcel | null; pos: { lat: number; lng: number } | null; heading: number | null;
   onPrev: () => void; onNext: () => void; onSave: (s: "nochange" | "changed", note: string) => void;
 }) {
   const [note, setNote] = useState(parcel.note);
@@ -372,7 +374,10 @@ function WalkCard({ parcel, position, next, sideUncertain, pos, heading, onPrev,
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
             <div className="text-xs font-semibold uppercase text-muted-foreground">Stop {position} · {parcel.street}</div>
-            {sideUncertain && <Badge variant="destructive">Verify road side</Badge>}
+            <div className="flex flex-wrap gap-1">
+              {sideUncertain && <Badge variant="destructive">Verify road side</Badge>}
+              {roadInferred && <Badge variant="outline">Verify road match</Badge>}
+            </div>
             <div className="font-display text-2xl font-extrabold">{parcel.address ?? "No address"}</div>
             <div className="text-sm">{parcel.owner}</div>
             <div className="font-mono text-xs text-muted-foreground">PIN {parcel.pin}</div>
