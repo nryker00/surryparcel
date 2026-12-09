@@ -87,3 +87,15 @@ it("refuses an unmatched road beyond the 500-foot physical fallback", () => {
   const centerline: RoadFeature = { properties: { STREET: "LAUREL BLUFF TRL" }, geometry: { type: "LineString", coordinates: [[-80, 36], [-79.999, 36]] } };
   expect(() => connectedRoute([p("far", 1, "PRIVATE ACCESS", -79.9995, 36.002)], [centerline])).toThrow(/within 500 ft/);
 });
+
+it("retains a zero-stop connector and enters its side road between neighboring main-road stops", () => {
+  const connector: RoadFeature = { properties: { STREET: "EMPTY CONNECTOR" }, geometry: { type: "LineString", coordinates: [[-79.999, 36], [-79.999, 36.0003]] } };
+  const branch: RoadFeature = { properties: { STREET: "WOOD RIDGE LN" }, geometry: { type: "LineString", coordinates: [[-79.999, 36.0003], [-79.998, 36.0003]] } };
+  const route = connectedRoute([...stops.filter((p) => p.street === "MAIN RD"), p("159", 159, "WOOD RIDGE LN", -79.9988, 36.0004), p("225", 225, "WOOD RIDGE LN", -79.9982, 36.0002)], [roads[0]!, connector, branch], { lat: 36, lng: -80 });
+  expect(route.routePins).toEqual(["m1", "159", "225", "m3", "m4", "m2"]);
+  expect(route.routePath).toContainEqual([36.0003, -79.999]);
+});
+
+it("plans duplicate county records as a single inspection", () => {
+  expect(connectedRoute([...stops, stops[0]!], roads).routePins).toEqual(connectedRoute(stops, roads).routePins);
+});

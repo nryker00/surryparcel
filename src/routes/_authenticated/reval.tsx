@@ -14,7 +14,7 @@ import { neighborhoodLabel, parseNeighborhoodCsv } from "@/lib/neighborhood-csv"
 import { planConnectedRoute } from "@/lib/reval-roads";
 import { enqueue } from "@/lib/offline-queue";
 import { fieldHaptic } from "@/lib/haptics";
-import { bearingDeg, changedCsv, distanceFt, hasBuilding, loadSweeps, planRoads, saveSweeps, sweepOrder, type Sweep, type SweepParcel } from "@/lib/reval";
+import { bearingDeg, changedCsv, distanceFt, hasBuilding, loadSweeps, planRoads, saveSweeps, sweepOrder, uniqueSweepParcels, type Sweep, type SweepParcel } from "@/lib/reval";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/reval")({
@@ -93,7 +93,8 @@ function RevalPage() {
       }
       setBusy(`Pulling ${pins.length} parcels from the county…`);
       const feats = await parcelsByIds(pins, "*");
-      const parcels = feats.filter((f) => hasBuilding(f.properties)).map(toSweepParcel);
+      const buildingRecords = feats.filter((f) => hasBuilding(f.properties));
+      const parcels = uniqueSweepParcels(buildingRecords.map(toSweepParcel));
       if (!parcels.length) throw new Error("No parcels with building value were found in this neighborhood.");
       const roads = planRoads(parcels);
       setBusy("Connecting neighborhood roads…");
@@ -102,7 +103,7 @@ function RevalPage() {
       const label = neighborhoodLabel(hood, hoods.find((h) => h.neighborhood === hood)?.neighborhoodName);
       const s: Sweep = { id: crypto.randomUUID(), name: label, township: null, roads, parcels, created: new Date().toISOString(), ...route };
       persist([s, ...sweeps]); setActiveId(s.id);
-      toast.success(`${label}: ${parcels.length} properties${route ? ", connected route ready" : ""}. ${feats.length - parcels.length} without building value omitted.`);
+      toast.success(`${label}: ${parcels.length} properties${route ? ", connected route ready" : ""}. ${feats.length - buildingRecords.length} without building value omitted.`);
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Couldn't load that neighborhood.");
     } finally { setBusy(null); }
@@ -236,7 +237,7 @@ function SweepView({ sweep, onChange, onBack }: { sweep: Sweep; onChange: (s: Sw
     try {
       const feats = await parcelsOnStreet(road);
       const known = new Set(sweep.parcels.map((p) => p.pin));
-      const added: SweepParcel[] = feats.filter((f) => hasBuilding(f.properties) && !known.has(f.properties.Parcel)).map(toSweepParcel);
+      const added = uniqueSweepParcels(feats.filter((f) => hasBuilding(f.properties) && !known.has(f.properties.Parcel)).map(toSweepParcel));
       if (!added.length) { toast.error(feats.length ? "Those parcels are already in this sweep." : "No parcels found on that road."); return; }
       const roads = [...sweep.roads, ...new Set(added.map((p) => p.street))].filter((r, i, a) => a.indexOf(r) === i);
       onChange({ ...sweep, roads, parcels: [...sweep.parcels, ...added], routePins: undefined, routePath: undefined, routeMiles: undefined, routeMode: undefined, routeUncertainPins: undefined, routeInferredPins: undefined });

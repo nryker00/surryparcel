@@ -29,3 +29,7 @@ describe("reval sweep order", () => {
     expect(csv).not.toContain("P103");
   });
 });
+
+it("never displays or exports duplicate inspection stops from legacy county records", () => {
+  expect(sweepOrder([p(101), p(101), p(102)], ["OAK RIDGE RD"]).map((p) => p.pin)).toEqual(["P101", "P102"]);
+});

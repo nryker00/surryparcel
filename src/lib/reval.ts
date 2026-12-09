@@ -14,6 +14,15 @@ export type SweepParcel = {
 };
 export type Sweep = { id: string; name: string; township: string | null; roads: string[]; parcels: SweepParcel[]; created: string; routePins?: string[] | undefined; routePath?: [number, number][] | undefined; routeMiles?: number | undefined; routeMode?: "driver-side" | undefined; routeUncertainPins?: string[] | undefined; routeInferredPins?: string[] | undefined };
 
+/** County multipart records and legacy sweeps must never create two inspections for one PIN. */
+export function uniqueSweepParcels(parcels: SweepParcel[]): SweepParcel[] {
+  const seen = new Set<string>();
+  return parcels.filter((p) => {
+    if (seen.has(p.pin)) return false;
+    seen.add(p.pin); return true;
+  });
+}
+
 export function hasBuilding(p: { ParcelBuildingValue?: number | null | undefined }): boolean {
   return p.ParcelBuildingValue != null && Number(p.ParcelBuildingValue) > 0;
 }
@@ -54,7 +63,7 @@ export function planRoads(parcels: SweepParcel[], start?: { lat: number; lng: nu
 
 /** Full walk order: roads in the given order, each road odds-ascending then evens-descending. */
 export function sweepOrder(parcels: SweepParcel[], roads: string[], routePins?: string[]): SweepParcel[] {
-  const ordinary = roads.flatMap((r) => orderRoad(parcels.filter((p) => p.street === r && p.included)));
+  const ordinary = uniqueSweepParcels(roads.flatMap((r) => orderRoad(parcels.filter((p) => p.street === r && p.included))));
   if (!routePins) return ordinary;
   const byPin = new Map(ordinary.map((p) => [p.pin, p]));
   const planned: SweepParcel[] = [];

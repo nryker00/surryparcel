@@ -1,6 +1,5 @@
 import createGraph from "ngraph.graph";
-import { aStar } from "ngraph.path";
-import { distanceFt, type SweepParcel } from "./reval";
+import { distanceFt, uniqueSweepParcels, type SweepParcel } from "./reval";
 
 type Point = { lat: number; lng: number };
 export type RoadFeature = { geometry: { type: "LineString" | "MultiLineString"; coordinates: number[][] | number[][][] }; properties: { STREET?: string; ONEWAY?: string | null } };
@@ -30,7 +29,7 @@ const roadBase = (s: string) => {
  * This is an inspection heuristic, not turn-restricted navigation or a TSP optimum.
  */
 export function connectedRoute(parcels: SweepParcel[], features: RoadFeature[], start?: Point | null): ConnectedRoute {
-  const stops = parcels.filter((p) => p.included);
+  const stops = uniqueSweepParcels(parcels.filter((p) => p.included));
   if (!stops.length) throw new Error("Include at least one property before planning.");
   if (stops.some((p) => p.lat == null || p.lng == null)) throw new Error("Some properties have no map location; exclude them before planning.");
   const graph = createGraph<Point, number>();
@@ -57,7 +56,20 @@ export function connectedRoute(parcels: SweepParcel[], features: RoadFeature[], 
   // interior line crossings that might be bridges. County coordinates snap ~3 ft.
   const endpoints = new Map<string, Point>();
   for (const s of segments) { endpoints.set(key(s.a), s.a); endpoints.set(key(s.b), s.b); }
-  for (const [id, p] of endpoints) for (const s of segments) {
+  // Index segment envelopes so junction matching does not scan the entire county
+  // network for every vertex. Keep the existing conservative six-foot tolerance.
+  const cellSize = .001;
+  const cell = (n: number) => Math.floor(n / cellSize);
+  const cells = new Map<string, RoadSegment[]>();
+  for (const segment of segments) {
+    for (let x = cell(Math.min(segment.a.lng, segment.b.lng) - .00002); x <= cell(Math.max(segment.a.lng, segment.b.lng) + .00002); x++) {
+      for (let y = cell(Math.min(segment.a.lat, segment.b.lat) - .00002); y <= cell(Math.max(segment.a.lat, segment.b.lat) + .00002); y++) {
+        const id = `${x},${y}`, list = cells.get(id) ?? [];
+        list.push(segment); cells.set(id, list);
+      }
+    }
+  }
+  for (const [id, p] of endpoints) for (const s of cells.get(`${cell(p.lng)},${cell(p.lat)}`) ?? []) {
     if (id === key(s.a) || id === key(s.b)) continue;
     if (p.lat < Math.min(s.a.lat, s.b.lat) - .00002 || p.lat > Math.max(s.a.lat, s.b.lat) + .00002 || p.lng < Math.min(s.a.lng, s.b.lng) - .00002 || p.lng > Math.max(s.a.lng, s.b.lng) + .00002) continue;
     const hit = project(p, s.a, s.b);
@@ -112,16 +124,6 @@ export function connectedRoute(parcels: SweepParcel[], features: RoadFeature[], 
       if (a && b && a.id !== b.id) graph.addLink(a.id, b.id, distanceFt(a.point, b.point));
     }
   }
-  const finder = aStar(graph, { distance: (_a, _b, link) => link.data, heuristic: (a, b) => distanceFt(a.data, b.data) });
-  const paths = new Map<string, string[]>();
-  const path = (a: string, b: string) => {
-    if (a === b) return [a];
-    const k = `${a}|${b}`, cached = paths.get(k);
-    if (cached) return cached;
-    const nodes = finder.find(a, b).map((n) => String(n.id)).reverse();
-    if (!nodes.length) throw new Error("These roads do not form a connected route in the county data. Exclude disconnected roads or plan them as a separate sweep.");
-    paths.set(k, nodes); return nodes;
-  };
   // Join every stop through shortest county-road paths, then discard unused roads.
   // Starting at a tree leaf avoids an unnecessary extra partial pass without GPS.
   const orderedStops = [...stops].sort((a, b) => {
@@ -136,13 +138,61 @@ export function connectedRoute(parcels: SweepParcel[], features: RoadFeature[], 
     aa.add(b); bb.add(a); tree.set(a, aa); tree.set(b, bb);
   };
   tree.set(anchor, new Set());
-  // A shortest-path parent tree keeps road loops connected without duplicate visits.
+  // One settled shortest-path tree for the entire network. Independent A* paths
+  // can disagree at loops; a shared parent chain also retains zero-stop connectors.
+  const distances = new Map<string, number>([[anchor, 0]]);
+  const parents = new Map<string, string>();
+  const settled = new Set<string>();
+  const heap: { id: string; distance: number }[] = [];
+  const push = (entry: { id: string; distance: number }) => {
+    heap.push(entry);
+    let i = heap.length - 1;
+    while (i > 0) {
+      const parent = (i - 1) >> 1, above = heap[parent];
+      if (!above || above.distance <= entry.distance) break;
+      heap[i] = above; i = parent;
+    }
+    heap[i] = entry;
+  };
+  const pop = () => {
+    const first = heap[0], last = heap.pop();
+    if (heap.length && last) {
+      let i = 0;
+      while (i * 2 + 1 < heap.length) {
+        let child = i * 2 + 1;
+        const left = heap[child], right = heap[child + 1];
+        if (right && left && right.distance < left.distance) child++;
+        const next = heap[child];
+        if (!next || next.distance >= last.distance) break;
+        heap[i] = next; i = child;
+      }
+      heap[i] = last;
+    }
+    return first;
+  };
+  push({ id: anchor, distance: 0 });
+  while (heap.length) {
+    const current = pop();
+    if (!current || settled.has(current.id)) continue;
+    settled.add(current.id);
+    graph.forEachLinkedNode(current.id, (neighbor, link) => {
+      const id = String(neighbor.id);
+      if (settled.has(id)) return;
+      const distance = current.distance + link.data;
+      if (distance < (distances.get(id) ?? Infinity)) {
+        distances.set(id, distance); parents.set(id, current.id);
+        push({ id, distance });
+      }
+    });
+  }
   const attached = new Set<string>([anchor]);
-  for (const node of stopNodes.values()) {
-    const nodes = path(anchor, node);
-    for (let i = 1; i < nodes.length; i++) {
-      const a = nodes[i - 1], b = nodes[i];
-      if (a && b && !attached.has(b)) { connect(a, b); attached.add(b); }
+  for (const stop of stopNodes.values()) {
+    if (!settled.has(stop)) throw new Error("These roads do not form a connected route in the county data. Exclude disconnected roads or plan them as a separate sweep.");
+    let node = stop;
+    while (!attached.has(node)) {
+      const parent = parents.get(node);
+      if (!parent) throw new Error("A county road connection is missing.");
+      connect(parent, node); attached.add(node); node = parent;
     }
   }
   const point = (id: string) => {
